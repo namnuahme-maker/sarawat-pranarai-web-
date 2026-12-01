@@ -631,6 +631,16 @@
     }
   };
 
+  function mountVersionBadgeScript() {
+    if (document.getElementById('sarawat-os-version-dock') || document.querySelector('script[src*="/assets/js/version-badge.js"]')) {
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = '/assets/js/version-badge.js';
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
   // Backward compatibility aliases
   window.openFeatureGuideModal = function () {
     window.SarawatUI.openFeatureGuideModal();
@@ -640,10 +650,12 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       mountGlobalHeader();
+      mountVersionBadgeScript();
       loadUserProfile();
     });
   } else {
     mountGlobalHeader();
+    mountVersionBadgeScript();
     loadUserProfile();
   }
 

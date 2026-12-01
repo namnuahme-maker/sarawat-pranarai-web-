@@ -1,7 +1,31 @@
+const fs = require('fs');
+const path = require('path');
 const {
   canonicalDutyDay,
   baseDutyDay
 } = require('../lib/shared_core');
+
+const VERSION_FILE = path.join(path.resolve(__dirname, '..'), 'version.json');
+const DEFAULT_VERSION_META = {
+  osName: 'SARAWAT PRANARAI OS',
+  version: 'v2.7.0',
+  updatedAt: '2026-12-01T21:45:00+07:00',
+  updateStartDate: '2026-11-06',
+  updateEndDate: '2026-12-01',
+  releaseNotes: 'Instant ACTIVE Web Roster, Modular Architecture, Security & SSE Realtime'
+};
+
+function readVersionMeta() {
+  try {
+    if (fs.existsSync(VERSION_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(VERSION_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        return { ...DEFAULT_VERSION_META, ...parsed };
+      }
+    }
+  } catch (e) {}
+  return { ...DEFAULT_VERSION_META };
+}
 
 function registerAnalyticsRoutes(app, { supabase, auth, getAttendanceData, getCasesCache }) {
   const { canManageShiftLeadership } = auth;
@@ -12,6 +36,14 @@ app.get('/health', (req, res) => {
     service: 'sarawat-pranarai-web',
     uptime: process.uptime(),
     timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/system/version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  return res.json({
+    success: true,
+    ...readVersionMeta()
   });
 });
 

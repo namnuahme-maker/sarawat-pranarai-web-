@@ -557,9 +557,11 @@ app.use((req, res, next) => {
   next();
 });
 
-// ป้องกัน API ภายในทั้งหมดด้วย Discord Auth (ยกเว้น Auth/Verify/Crop/DriveProxy/Selfie-Token และ GAS Lost-Found Claims Webhook)
+// ป้องกัน API ภายในทั้งหมดด้วย Discord Auth (ยกเว้น Auth/Verify/Crop/DriveProxy/Selfie-Token/SystemVersion และ GAS Lost-Found Claims Webhook)
 app.use('/api', (req, res, next) => {
   if (
+    req.path === '/system/version' ||
+    req.path.startsWith('/system/version') ||
     req.path.startsWith('/auth') ||
     req.path.startsWith('/verify') ||
     req.path.startsWith('/crop') ||

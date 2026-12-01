@@ -332,3 +332,88 @@ test('POST /api/members activates web-added officers immediately, auto-assigns d
   const fnSlice = idxHtml.slice(fnIdx, fnIdx + 450);
   assert.equal(fnSlice.includes('!m.discord_id ||'), false, 'selectUnlinkedTestMembers must not select ACTIVE members without Discord');
 });
+
+test('Bottom-left OS version slide badge, version.json, and public /api/system/version endpoint', async () => {
+  const versionPath = path.join(WEB_ROOT, 'version.json');
+  assert.ok(fs.existsSync(versionPath), 'web/version.json must exist');
+  const versionMeta = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
+  assert.equal(versionMeta.osName, 'SARAWAT PRANARAI OS');
+  assert.equal(versionMeta.version, 'v2.7.0');
+  assert.ok(versionMeta.updatedAt, 'updatedAt must be set');
+  assert.equal(versionMeta.updateStartDate, '2026-11-06');
+  assert.equal(versionMeta.updateEndDate, '2026-12-01');
+
+  const express = require('express');
+  const http = require('http');
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerAnalyticsRoutes } = require('../routes/analytics');
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevPort = process.env.PORT;
+  process.env.NODE_ENV = 'production';
+  process.env.PORT = '10001';
+
+  const testApp = express();
+  const mockSupabase = { from: () => ({ select: () => mockSupabase.from() }) };
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  auth.registerAuthRoutes(testApp);
+  registerAnalyticsRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    getAttendanceData: () => ({ sessions: [], records: [] }),
+    getCasesCache: () => []
+  });
+
+  const srv = http.createServer(testApp);
+  await new Promise((resolve) => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    const res = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port,
+        path: '/api/system/version',
+        method: 'GET',
+        headers: { Host: 'sarawat-promax.onrender.com' }
+      }, (r) => {
+        let data = '';
+        r.on('data', (c) => { data += c; });
+        r.on('end', () => resolve({ status: r.statusCode, body: JSON.parse(data || '{}') }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(res.status, 200, `Expected public /api/system/version 200 without auth, got ${res.status}`);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.osName, 'SARAWAT PRANARAI OS');
+    assert.equal(res.body.version, 'v2.7.0');
+    assert.equal(res.body.updateStartDate, '2026-11-06');
+    assert.equal(res.body.updateEndDate, '2026-12-01');
+    assert.ok(res.body.updatedAt);
+  } finally {
+    srv.close();
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevPort === undefined) delete process.env.PORT;
+    else process.env.PORT = prevPort;
+  }
+
+  const badgePath = path.join(WEB_ROOT, 'public', 'assets', 'js', 'version-badge.js');
+  assert.ok(fs.existsSync(badgePath), 'web/public/assets/js/version-badge.js must exist');
+  const badgeCode = fs.readFileSync(badgePath, 'utf8');
+  for (const snippet of ['sarawat-os-version-dock', 'aria-expanded', '@media print', 'prefers-reduced-motion', 'Asia/Bangkok', '/api/system/version', 'Escape']) {
+    assert.ok(badgeCode.includes(snippet), `version-badge.js must include ${snippet}`);
+  }
+
+  const globalLayout = fs.readFileSync(path.join(WEB_ROOT, 'public', 'assets', 'js', 'global-layout.js'), 'utf8');
+  assert.ok(globalLayout.includes('version-badge.js'), 'global-layout.js must load version-badge.js');
+
+  for (const page of ['attendance-scan.html', 'attendance-checkin.html', 'crop.html', 'landing.html', 'login.html']) {
+    const html = fs.readFileSync(path.join(WEB_ROOT, 'public', page), 'utf8');
+    assert.ok(html.includes('/assets/js/version-badge.js'), `${page} must include /assets/js/version-badge.js`);
+  }
+  const loginHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'login.html'), 'utf8');
+  assert.ok(loginHtml.includes('v2.7.0'), 'login.html must show v2.7.0');
+  const landingHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'landing.html'), 'utf8');
+  assert.ok(landingHtml.includes('v2.7.0'), 'landing.html must show v2.7.0');
+});
