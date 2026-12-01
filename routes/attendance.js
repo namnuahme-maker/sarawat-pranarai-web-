@@ -12,6 +12,7 @@ const {
 function registerAttendanceRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot }) {
   const {
     DISCORD_GUILD_ID,
+    getUserFromReq,
     requireAuth,
     requireLeaderOrAdmin
   } = auth;

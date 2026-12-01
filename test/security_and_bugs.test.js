@@ -195,3 +195,140 @@ test('M4: web/server.js is modularized into middleware, services, and route file
   const { app } = require('../server.js');
   assert.ok(app, 'Modular web/server.js must export Express app');
 });
+
+test('POST /api/members activates web-added officers immediately, auto-assigns duty_id, and wires getUserFromReq', async () => {
+  const core = require('../lib/shared_core');
+  const express = require('express');
+  const http = require('http');
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerMemberRoutes } = require('../routes/members');
+
+  const insertedPayloads = [];
+  const cleanupFilters = [];
+  let memberRows = [
+    { id: 'u1', duty_id: 'M1', duty_day: 'M', status: 'ACTIVE', discord_id: '111' },
+    { id: 'u2', duty_id: 'M2', duty_day: 'M', status: 'ACTIVE', discord_id: '222' }
+  ];
+
+  const makeChain = (table) => {
+    const state = { table, action: null, filters: [], op: null };
+    const exec = async () => {
+      if (state.table === 'members' && state.action === 'insert') {
+        return { data: state.inserted, error: null };
+      }
+      if (state.table === 'members' && state.op === 'single_eq_name') {
+        return { data: null, error: null };
+      }
+      if (state.table === 'members' && state.action === 'select') {
+        const list = memberRows.filter(r => state.filters.every(([k, op, v]) => {
+          if (op === 'eq') return r[k] === v;
+          if (op === 'not_null') return r[k] !== null && r[k] !== undefined;
+          if (op === 'is_null') return r[k] === null;
+          if (op === 'neq') return r[k] !== v;
+          return true;
+        }));
+        return { data: list, error: null };
+      }
+      if (state.table === 'members' && state.action === 'delete') {
+        return { data: [], error: null };
+      }
+      return { data: [], error: null };
+    };
+    const chain = {
+      select: () => { if (!state.action) state.action = 'select'; return chain; },
+      insert: (rows) => {
+        state.action = 'insert';
+        const row = { id: `new-${insertedPayloads.length + 1}`, ...rows[0] };
+        state.inserted = row;
+        insertedPayloads.push(row);
+        memberRows.push(row);
+        return chain;
+      },
+      update: () => { state.action = 'update'; return chain; },
+      delete: () => { state.action = 'delete'; return chain; },
+      eq: (k, v) => { state.filters.push([k, 'eq', v]); if (k === 'last_name') state.op = 'single_eq_name'; return chain; },
+      neq: (k, v) => { state.filters.push([k, 'neq', v]); if (table === 'members') cleanupFilters.push([k, 'neq', v]); return chain; },
+      is: (k, v) => { state.filters.push([k, v === null ? 'is_null' : 'eq', v]); return chain; },
+      in: () => chain,
+      not: (k, op, v) => { if (op === 'is' && v === null) state.filters.push([k, 'not_null', null]); return chain; },
+      maybeSingle: async () => ({ data: null, error: null }),
+      single: async () => exec(),
+      then: (res, rej) => exec().then(res, rej)
+    };
+    return chain;
+  };
+  const mockSupabase = { from: (t) => makeChain(t) };
+
+  const testApp = express();
+  testApp.use(express.json());
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  const events = [];
+  registerMemberRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: (topic, data) => events.push({ topic, data }),
+    uploadToGoogleDrive: async () => ({}),
+    webRoot: WEB_ROOT
+  });
+
+  const token = core.signAuthToken({
+    id: 'teacher_1',
+    username: 'TeacherOne',
+    role: 'TEACHER',
+    isTeacher: true,
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+
+  const srv = http.createServer(testApp);
+  await new Promise(resolve => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    // 1. Add regular student with duty_day M and blank duty_id -> must be ACTIVE + M3
+    const res1 = await fetch(`http://127.0.0.1:${port}/api/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ first_name: 'สมชาย', last_name: 'รักเรียน', duty_day: 'M' })
+    });
+    assert.equal(res1.status, 201, `Expected 201, got ${res1.status}`);
+    const body1 = await res1.json();
+    assert.equal(body1.member.status, 'ACTIVE');
+    assert.equal(body1.member.duty_day, 'M');
+    assert.equal(body1.member.duty_id, 'M3');
+    assert.equal(body1.member.discord_id, null);
+    assert.ok(events.some(e => e.topic === 'members'), 'Must broadcast SSE member update');
+
+    // 2. Add teacher -> ACTIVE, duty_day ALL, duty_id null
+    const res2 = await fetch(`http://127.0.0.1:${port}/api/members`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ first_name: 'อาจารย์หนึ่ง', last_name: 'ใจดี', role: 'TEACHER' })
+    });
+    assert.equal(res2.status, 201);
+    const body2 = await res2.json();
+    assert.equal(body2.member.status, 'ACTIVE');
+    assert.equal(body2.member.duty_day, 'ALL');
+    assert.equal(body2.member.duty_id, null);
+
+    // 3. cleanup-unlinked must exclude ACTIVE members
+    cleanupFilters.length = 0;
+    const res3 = await fetch(`http://127.0.0.1:${port}/api/members/cleanup-unlinked`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+    });
+    assert.equal(res3.status, 200);
+    assert.ok(
+      cleanupFilters.some(([k, op, v]) => k === 'status' && op === 'neq' && v === 'ACTIVE'),
+      'cleanup-unlinked must NEVER delete ACTIVE members without Discord'
+    );
+  } finally {
+    srv.close();
+  }
+
+  // Also ensure attendance.js destructured getUserFromReq cleanly and index.html protects ACTIVE in selectUnlinkedTestMembers
+  const attCode = fs.readFileSync(path.join(WEB_ROOT, 'routes', 'attendance.js'), 'utf8');
+  assert.ok(attCode.slice(0, 500).includes('getUserFromReq'), 'attendance.js must destructure getUserFromReq from auth');
+  const idxHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'index.html'), 'utf8');
+  const fnIdx = idxHtml.indexOf('function selectUnlinkedTestMembers()');
+  const fnSlice = idxHtml.slice(fnIdx, fnIdx + 450);
+  assert.equal(fnSlice.includes('!m.discord_id ||'), false, 'selectUnlinkedTestMembers must not select ACTIVE members without Discord');
+});

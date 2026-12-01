@@ -277,7 +277,7 @@
           <button onclick="filterRoster('Th')" class="roster-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white bg-tactical-850 border border-tactical-border" data-shift="Th">พฤหัส (Th)</button>
           <button onclick="filterRoster('F')" class="roster-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white bg-tactical-850 border border-tactical-border" data-shift="F">ศุกร์ (F)</button>
           <button onclick="filterRoster('S')" class="roster-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-slate-400 hover:text-white bg-tactical-850 border border-tactical-border" data-shift="S">พิเศษ (S)</button>
-          <button onclick="filterRoster('UNLINKED')" class="roster-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-amber-400 hover:text-amber-300 bg-tactical-850 border border-amber-500/40" data-shift="UNLINKED">⏳ รอผูก Discord</button>
+          <button onclick="filterRoster('UNLINKED')" class="roster-filter-btn px-2.5 py-1 rounded-lg text-xs font-mono font-medium text-amber-400 hover:text-amber-300 bg-tactical-850 border border-amber-500/40" data-shift="UNLINKED">🔌 ยังไม่ผูก Discord</button>
 
           <span class="text-slate-700 hidden sm:inline">|</span>
 
@@ -1015,7 +1015,7 @@
           <div>
             <label class="block text-[11px] font-semibold text-slate-300 mb-1">เวรประจำวัน <span class="text-slate-500 font-normal">(เว้นว่างได้)</span></label>
             <select id="add-m-duty-day" class="w-full bg-tactical-950 border border-tactical-border rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
-              <option value="">-- ยังไม่ระบุ (ให้สมาชิกเลือกใน Discord) --</option>
+              <option value="">-- ยังไม่ระบุ (กำหนดทีหลังได้) --</option>
               <option value="M">วันจันทร์ (M)</option>
               <option value="MS">วันจันทร์ พิเศษ (MS)</option>
               <option value="T">วันอังคาร (T)</option>
@@ -1030,8 +1030,8 @@
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-300 mb-1">รหัสเวร (Duty ID) <span class="text-slate-500 font-normal">(เว้นว่างได้)</span></label>
-            <input type="text" id="add-m-duty-id" placeholder="เช่น M1, TS2 (เว้นว่างได้)" class="w-full uppercase font-mono bg-tactical-950 border border-tactical-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">รหัสเวร (Duty ID) <span class="text-slate-500 font-normal">(เว้นว่าง = ออกรหัสอัตโนมัติ)</span></label>
+            <input type="text" id="add-m-duty-id" placeholder="เช่น M1, TS2 (เว้นว่างให้ออกอัตโนมัติ)" class="w-full uppercase font-mono bg-tactical-950 border border-tactical-border rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
           </div>
         </div>
 
@@ -1055,8 +1055,8 @@
           </div>
         </div>
 
-        <div class="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-300 leading-relaxed">
-          💡 <strong>หมายเหตุ:</strong> กรอกเพียง <strong>ชื่อจริง และนามสกุล</strong> ก็สามารถบันทึกได้ทันที โดยไม่ต้องใส่ชื่อเล่น ยศ เวร เลขที่ หรือเบอร์โทรศัพท์ (เมื่อสมาชิกเข้า Discord และเลือกชื่อนี้ บอทจะเปิดฟอร์มให้กรอกข้อมูลส่วนที่เหลือด้วยตนเอง)
+        <div class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-[11px] text-emerald-300 leading-relaxed">
+          ✅ <strong>พร้อมใช้งานทันที:</strong> กรอกเพียง <strong>ชื่อจริง และนามสกุล</strong> ระบบจะเปิดใช้งาน (<strong>ACTIVE</strong>) และออกรหัสเวรอัตโนมัติตามวันเวรทันทีโดยไม่ต้องรอ Discord (หากเจ้าตัวเข้า Discord ภายหลังสามารถกดยืนยันตัวตนเพื่อเชื่อมบัญชีได้อัตโนมัติ)
         </div>
 
         <div id="add-m-error" class="hidden p-2.5 bg-rose-500/15 border border-rose-500/40 rounded-xl text-xs text-rose-300"></div>
@@ -1204,6 +1204,15 @@
       initRealtime();
 
       document.addEventListener('sarawat:user_loaded', (e) => {
+        const loadedUser = e.detail || window.currentUser;
+        const addBtn = document.getElementById('btn-add-member-roster');
+        if (addBtn && loadedUser) {
+          const canAdd = Boolean(
+            loadedUser.isAdmin || loadedUser.isTeacher || loadedUser.isPresident || loadedUser.isVicePresident ||
+            ['ADMIN', 'TEACHER', 'PRESIDENT', 'VICE_PRESIDENT'].includes(loadedUser.role)
+          );
+          addBtn.classList.toggle('hidden', !canAdd);
+        }
         if (allMembers && allMembers.length) {
           renderRoster(allMembers);
           renderTodayOfficers(allMembers);
@@ -1726,7 +1735,7 @@
                 </span>
                 ${isUnlinked ? `
                   <div class="mt-0.5">
-                    <span class="inline-block px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px] border border-amber-500/40">⏳ พรีโหลด</span>
+                    <span class="inline-block px-1 py-0.2 rounded ${m.status === 'ACTIVE' ? 'bg-slate-700/60 text-slate-300 border-slate-600/60' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'} font-mono text-[9px] border">${m.status === 'ACTIVE' ? '🔌 ไม่ผูก Discord' : '⏳ พรีโหลด'}</span>
                   </div>
                 ` : ''}
               </div>
@@ -1826,7 +1835,7 @@
                     </div>
                     ${isUnlinked ? `
                       <div class="mt-1">
-                        <span class="inline-block px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px] border border-amber-500/40">⏳ รอผูก Discord</span>
+                        <span class="inline-block px-1.5 py-0.2 rounded ${m.status === 'ACTIVE' ? 'bg-slate-700/60 text-slate-300 border-slate-600/60' : 'bg-amber-500/20 text-amber-300 border-amber-500/40'} font-mono text-[9px] border">${m.status === 'ACTIVE' ? '🔌 ยังไม่ผูก Discord' : '⏳ รออนุมัติ'}</span>
                       </div>
                     ` : ''}
                   </div>
@@ -2339,9 +2348,12 @@
 
       const statusPill = document.getElementById('dossier-status-pill');
       if (statusPill) {
-        if (!m.discord_id || m.status === 'PENDING_APPROVAL') {
+        if (m.status === 'PENDING_APPROVAL') {
           statusPill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-mono';
-          statusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> ⏳ รอผูก Discord';
+          statusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> ⏳ รอการอนุมัติ';
+        } else if (!m.discord_id) {
+          statusPill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-[11px] font-mono';
+          statusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 🟢 ACTIVE (ยังไม่ผูก Discord)';
         } else {
           statusPill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-mono';
           statusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ACTIVE พร้อมปฏิบัติหน้าที่';
@@ -2440,7 +2452,8 @@
 
         closeAddMemberModal();
         const displayNick = nickname ? ` (${nickname})` : '';
-        alert(`✅ เพิ่มข้อมูล ${firstName} ${lastName}${displayNick} สำเร็จ!\nสถานะ: PENDING_APPROVAL\nสารวัตรสามารถเข้าไปเลือกชื่อนี้เพื่อผูกบัญชีใน Discord ได้ทันที`);
+        const assignedCode = data.member?.duty_id ? `\nรหัสประจำเวร: [${data.member.duty_id}]` : '';
+        alert(`✅ เพิ่มข้อมูล ${firstName} ${lastName}${displayNick} สำเร็จ!\nสถานะ: ${data.member?.status || 'ACTIVE'} (ใช้งานในระบบได้ทันที)${assignedCode}`);
         await fetchData(true);
       } catch (err) {
         console.error('Add member error:', err);
@@ -2596,11 +2609,10 @@
 
     function selectUnlinkedTestMembers() {
       if (!allMembers || !allMembers.length) return;
-      // เลือกสมาชิกที่เป็นข้อมูลทดลอง หรือไม่ได้ ACTIVE หรือไม่มี Discord
-      const testMembers = allMembers.filter(m => 
-        !m.discord_id || 
-        m.status === 'INACTIVE' || 
-        m.status === 'REJECTED' || 
+      // เลือกเฉพาะสมาชิกที่ยังไม่เปิดใช้งาน (PENDING_APPROVAL/INACTIVE/REJECTED) หรือชื่อทดสอบ
+      const testMembers = allMembers.filter(m =>
+        m.status === 'INACTIVE' ||
+        m.status === 'REJECTED' ||
         m.status === 'PENDING_APPROVAL' ||
         (m.first_name || '').includes('ทดสอบ') ||
         (m.nickname || '').includes('ทดลอง')

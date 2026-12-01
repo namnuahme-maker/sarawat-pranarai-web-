@@ -13,6 +13,7 @@ function registerMemberRoutes(app, { supabase, auth, broadcastWebEvent, uploadTo
   const {
     DISCORD_BOT_TOKEN,
     DISCORD_GUILD_ID,
+    getUserFromReq,
     requireAuth,
     requireAdmin,
     requireLeaderOrAdmin,
@@ -843,6 +844,18 @@ app.post('/api/members', async (req, res) => {
       return res.status(409).json({ error: `มีรายชื่อ ${cleanFirstName} ${cleanLastName} อยู่ในระบบแล้ว` });
     }
 
+    const cleanRole = String(role || 'MEMBER').trim() || 'MEMBER';
+    const isTeacher = cleanRole === 'TEACHER';
+    const cleanDutyDay = isTeacher ? 'ALL' : (duty_day ? canonicalDutyDay(duty_day) : null);
+    let cleanDutyId = (!isTeacher && duty_id && String(duty_id).trim())
+      ? canonicalDutyId(duty_id)
+      : null;
+
+    if (!isTeacher && !cleanDutyId && cleanDutyDay) {
+      cleanDutyId = await getNextAvailableDutyId(cleanDutyDay);
+    }
+
+    const nowTs = new Date();
     const newMemberPayload = {
       first_name: cleanFirstName,
       last_name: cleanLastName,
@@ -850,13 +863,16 @@ app.post('/api/members', async (req, res) => {
       grade_class: cleanClass,
       student_no: cleanNo,
       phone_number: cleanPhone,
-      duty_day: duty_day ? canonicalDutyDay(duty_day) : null,
-      duty_id: duty_id ? canonicalDutyId(duty_id) : null,
-      role: role || 'MEMBER',
-      shift_role: shift_role || 'MEMBER',
-      status: 'PENDING_APPROVAL',
+      duty_day: cleanDutyDay,
+      duty_id: cleanDutyId,
+      role: cleanRole,
+      shift_role: shift_role || (isTeacher ? 'TEACHER' : 'MEMBER'),
+      status: 'ACTIVE',
       discord_id: null,
-      created_at: new Date()
+      approved_by: user?.id || null,
+      approved_at: nowTs,
+      created_at: nowTs,
+      updated_at: nowTs
     };
 
     const { data: inserted, error: insertErr } = await supabase
@@ -870,7 +886,8 @@ app.post('/api/members', async (req, res) => {
       return res.status(500).json({ error: 'ไม่สามารถบันทึกข้อมูลสมาชิกใหม่ได้: ' + insertErr.message });
     }
 
-    console.log(`[API] ✅ เพิ่มสมาชิกใหม่สำเร็จ: ${inserted.first_name} ${inserted.last_name} (${inserted.nickname})`);
+    broadcastWebEvent('members', { action: 'create', member: inserted });
+    console.log(`[API] ✅ เพิ่มสมาชิกใหม่ (ACTIVE ทันที): ${inserted.first_name} ${inserted.last_name} (${inserted.nickname}) [${inserted.duty_id || '-'}]`);
     return res.status(201).json({ success: true, member: inserted });
   } catch (err) {
     console.error('[API] /api/members POST crash:', err);
@@ -1218,11 +1235,12 @@ app.post('/api/members/cleanup-unlinked', async (req, res) => {
       return res.status(403).json({ error: 'ปฏิเสธการเข้าถึง: สิทธิ์การล้างข้อมูลสงวนเฉพาะผู้ดูแลระบบหรือประธานสารวัตรเท่านั้น' });
     }
 
-    // ค้นหาสมาชิกทั้งหมดที่ discord_id เป็น null
+    // ค้นหาเฉพาะรายชื่อค้างอนุมัติที่ยังไม่ได้ผูก Discord (ไม่ลบสมาชิก ACTIVE ที่ใช้งานแบบไม่ใช้ Discord)
     const { data: unlinked, error: findErr } = await supabase
       .from('members')
       .select('id, first_name, last_name, nickname')
-      .is('discord_id', null);
+      .is('discord_id', null)
+      .neq('status', 'ACTIVE');
 
     if (findErr) throw findErr;
     if (!unlinked || unlinked.length === 0) {
