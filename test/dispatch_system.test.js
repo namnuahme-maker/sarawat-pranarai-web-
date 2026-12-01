@@ -13,23 +13,16 @@ const {
   handleDispatchAcknowledgment
 } = require('../lib/dispatch_service');
 
-test('Task 1: Migration v12 dispatch_logs exists and has required schema', () => {
-  const rootMigrationPath = path.resolve(__dirname, '../../sql/migration_v12_dispatch_system.sql');
-  const webMigrationPath = path.resolve(__dirname, '../sql/migration_v12_dispatch_system.sql');
+test('Task 1: Canonical unified migration contains dispatch_logs required schema', () => {
+  const unifiedSqlPath = path.resolve(__dirname, '../sql/supabase_unified_migration.sql');
+  assert.ok(fs.existsSync(unifiedSqlPath), 'Web canonical supabase_unified_migration.sql must exist');
 
-  assert.ok(fs.existsSync(rootMigrationPath), 'Root migration v12 must exist');
-  assert.ok(fs.existsSync(webMigrationPath), 'Web migration v12 must exist');
-
-  const rootSql = fs.readFileSync(rootMigrationPath, 'utf8');
-  const webSql = fs.readFileSync(webMigrationPath, 'utf8');
-
-  assert.equal(rootSql, webSql, 'Root and web migration files must be identical');
-
-  assert.match(rootSql, /CREATE TABLE IF NOT EXISTS public\.dispatch_logs/i);
-  assert.match(rootSql, /category TEXT NOT NULL CHECK \(category IN \('PATROL', 'INVESTIGATION', 'ASSEMBLY', 'ANNOUNCEMENT'\)\)/i);
-  assert.match(rootSql, /mention_target TEXT NOT NULL DEFAULT 'none'/i);
-  assert.match(rootSql, /selected_version TEXT NOT NULL CHECK \(selected_version IN \('original', 'ai'\)\)/i);
-  assert.match(rootSql, /acknowledged_officers JSONB DEFAULT '\[\]'::jsonb/i);
+  const sql = fs.readFileSync(unifiedSqlPath, 'utf8');
+  assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.dispatch_logs/i);
+  assert.match(sql, /category TEXT NOT NULL CHECK \(category IN \('PATROL', 'INVESTIGATION', 'ASSEMBLY', 'ANNOUNCEMENT'\)\)/i);
+  assert.match(sql, /mention_target TEXT NOT NULL DEFAULT 'none'/i);
+  assert.match(sql, /selected_version TEXT NOT NULL CHECK \(selected_version IN \('original', 'ai'\)\)/i);
+  assert.match(sql, /acknowledged_officers JSONB DEFAULT '\[\]'::jsonb/i);
 });
 
 test('Task 2: polishDispatchMessage falls back safely when API key missing or error occurs', async () => {

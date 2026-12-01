@@ -30,8 +30,7 @@ function getServiceAccountCredentials() {
     path.join(__dirname, '..', '..', 'credentials', 'gdrive-key.json'),
     path.join(__dirname, 'credentials', 'gdrive-key.json'),
     path.join(__dirname, '..', 'gdrive-key.json'),
-    path.join(__dirname, '..', '..', 'gdrive-key.json'),
-    'C:\\Users\\NAMNUAH\\Downloads\\norse-sequence-514809-u2-678efc9ab780.json'
+    path.join(__dirname, '..', '..', 'gdrive-key.json')
   ];
 
   for (const p of candidatePaths) {

@@ -8,6 +8,7 @@
   <!-- Tailwind CSS & Universal Global Theme & Shared Config -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="/assets/js/global-tailwind.js"></script>
+  <script src="/assets/js/sarawat-utils.js"></script>
   <link rel="stylesheet" href="/animations.css">
   <link rel="stylesheet" href="/assets/css/global-theme.css">
   <!-- Cropper.js CSS & JS -->
@@ -201,18 +202,16 @@
           btn.classList.remove('from-amber-500', 'to-amber-500');
           btn.classList.add('from-emerald-500', 'to-emerald-600', 'text-white');
 
-          // Deep link to Discord registration channel (#🛡️│ลงทะเบียนสารวัตรใหม่)
+          // Deep link to Discord channel via shared returnToDiscord helper
           const targetChanId = result.channelId || '1567570864835264542';
-          const discordDeepLink = `discord://discord.com/channels/1567547042207895664/${targetChanId}`;
-          const discordWebLink = `https://discord.com/channels/1567547042207895664/${targetChanId}`;
-
-          // ปิดหน้าต่างทันที (สำหรับ In-App Browser หรือ Webview)
-          try {
-            window.close();
-          } catch (e) {}
-
-          // พากลับแอป Discord ทันทีแบบ Real-time
-          window.location.href = discordDeepLink;
+          const links = window.SarawatUtils?.buildDiscordLinks
+            ? window.SarawatUtils.buildDiscordLinks(targetChanId)
+            : {
+                deepLink: `discord://discord.com/channels/1567547042207895664/${targetChanId}`,
+                webLink: `https://discord.com/channels/1567547042207895664/${targetChanId}`
+              };
+          const discordDeepLink = links.deepLink;
+          const discordWebLink = links.webLink;
 
           // แสดงแถบแจ้งเตือนด้านบน (Toast) เผื่อกรณีเบราว์เซอร์บล็อก window.close()
           const toast = document.createElement('div');
@@ -231,16 +230,13 @@
           `;
           document.body.appendChild(toast);
 
-          // พยายามปิดและ redirect ซ้ำหลังจาก 500ms
-          setTimeout(() => {
+          if (window.SarawatUtils?.returnToDiscord) {
+            setTimeout(() => window.SarawatUtils.returnToDiscord(targetChanId, { tryClose: true, fallbackDelayMs: 1500, webFallback: true }), 450);
+          } else {
             try { window.close(); } catch (e) {}
             window.location.href = discordDeepLink;
-          }, 500);
-
-          setTimeout(() => {
-            try { window.close(); } catch (e) {}
-            window.location.href = discordWebLink;
-          }, 2000);
+            setTimeout(() => { window.location.href = discordWebLink; }, 2000);
+          }
         } else {
           alert('❌ เกิดข้อผิดพลาด: ' + (result.error || 'กรุณาลองใหม่อีกครั้ง'));
           btn.innerHTML = originalText;

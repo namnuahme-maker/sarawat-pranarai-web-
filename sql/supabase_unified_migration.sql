@@ -132,4 +132,268 @@ BEGIN
 
 END $$;
 
+-- 4. เพิ่มคอลัมน์ที่ขาดหายใน cases, lost_items, และ attendance_records (v7 + v13 Selfie/GDrive Schema Alignment)
+CREATE TABLE IF NOT EXISTS public.attendance_scan_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  shift_code VARCHAR(10) NOT NULL,
+  quarter_number INT NOT NULL DEFAULT 1,
+  duty_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  week_column_index INT DEFAULT 1,
+  raw_image_url TEXT,
+  total_roster INT DEFAULT 0,
+  present_count INT DEFAULT 0,
+  late_count INT DEFAULT 0,
+  leave_count INT DEFAULT 0,
+  absent_count INT DEFAULT 0,
+  attendance_rate NUMERIC(5,2) DEFAULT 0.00,
+  scanned_by VARCHAR(100),
+  verified_by VARCHAR(100),
+  is_confirmed BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (shift_code, duty_date)
+);
+CREATE INDEX IF NOT EXISTS idx_scan_shift_date ON public.attendance_scan_sessions(shift_code, duty_date);
+
+CREATE TABLE IF NOT EXISTS public.attendance_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID REFERENCES public.attendance_scan_sessions(id) ON DELETE CASCADE,
+  duty_id VARCHAR(15) NOT NULL,
+  member_name VARCHAR(120),
+  shift_code VARCHAR(10) NOT NULL,
+  duty_date DATE NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PRESENT',
+  confidence NUMERIC(4,3) DEFAULT 0.95,
+  was_manually_edited BOOLEAN DEFAULT FALSE,
+  notes TEXT,
+  checkin_time TEXT,
+  gps_lat DOUBLE PRECISION,
+  gps_lng DOUBLE PRECISION,
+  evidence_photo_url TEXT,
+  approval_status VARCHAR(20) DEFAULT 'PENDING',
+  approved_by VARCHAR(120),
+  approved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (duty_id, duty_date)
+);
+CREATE INDEX IF NOT EXISTS idx_records_duty_date ON public.attendance_records(duty_id, duty_date);
+CREATE INDEX IF NOT EXISTS idx_records_status ON public.attendance_records(status);
+
+ALTER TABLE IF EXISTS public.attendance_records
+  ADD COLUMN IF NOT EXISTS checkin_time TEXT,
+  ADD COLUMN IF NOT EXISTS gps_lat DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS gps_lng DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS evidence_photo_url TEXT,
+  ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'PENDING',
+  ADD COLUMN IF NOT EXISTS approved_by VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+
+ALTER TABLE IF EXISTS public.cases
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+-- 4.1 ตารางประกอบครบวงจร (v5-v12 Consolidated Idempotent Tables)
+ALTER TABLE IF EXISTS public.members
+  ADD COLUMN IF NOT EXISTS special_skills TEXT[] DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS custom_skill TEXT,
+  ADD COLUMN IF NOT EXISTS card_image_url TEXT,
+  ADD COLUMN IF NOT EXISTS gdrive_file_id VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS gdrive_file_url TEXT,
+  ADD COLUMN IF NOT EXISTS photo_cropped_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS public.system_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.emergency_warrants (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  case_id TEXT,
+  requester_discord_id TEXT NOT NULL,
+  buddy_discord_id TEXT,
+  location TEXT NOT NULL,
+  risk_level TEXT NOT NULL,
+  status TEXT DEFAULT 'PENDING',
+  approved_by TEXT,
+  directive_notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  expires_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS public.duty_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  duty_day TEXT NOT NULL,
+  week_no INT,
+  member_id UUID REFERENCES public.members(id) ON DELETE CASCADE,
+  reported_by_id UUID REFERENCES public.members(id) ON DELETE SET NULL,
+  status TEXT NOT NULL,
+  scanned_image_url TEXT,
+  teacher_signature_verified BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.lost_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_code VARCHAR(50) UNIQUE NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  characteristics TEXT DEFAULT '',
+  secret_traits TEXT DEFAULT '',
+  image_url TEXT,
+  gdrive_file_id TEXT,
+  gdrive_url TEXT,
+  location_found VARCHAR(200) DEFAULT '-',
+  found_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  found_time VARCHAR(50),
+  status VARCHAR(50) DEFAULT 'WAITING_OWNER',
+  storage_location VARCHAR(200) DEFAULT 'ห้องสารวัตรนักเรียน',
+  finder_name VARCHAR(150),
+  finder_duty_id VARCHAR(50),
+  finder_avatar_url TEXT,
+  finder_contact VARCHAR(100),
+  claimant_name VARCHAR(150),
+  claimant_contact VARCHAR(100),
+  delivered_by VARCHAR(150),
+  delivered_by_duty_id VARCHAR(50),
+  delivered_by_photo_url TEXT,
+  handover_photo_url TEXT,
+  delivered_at TIMESTAMPTZ,
+  handover_notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lost_items_status ON public.lost_items(status);
+CREATE INDEX IF NOT EXISTS idx_lost_items_category ON public.lost_items(category);
+CREATE INDEX IF NOT EXISTS idx_lost_items_found_date ON public.lost_items(found_date DESC);
+
+CREATE TABLE IF NOT EXISTS public.lost_claims (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  claim_code VARCHAR(50) UNIQUE NOT NULL,
+  category VARCHAR(100) NOT NULL,
+  item_type VARCHAR(200) NOT NULL,
+  characteristics TEXT NOT NULL,
+  lost_location VARCHAR(200),
+  lost_date DATE DEFAULT CURRENT_DATE,
+  claimant_name VARCHAR(150) NOT NULL,
+  claimant_class VARCHAR(50),
+  claimant_contact VARCHAR(100) NOT NULL,
+  status VARCHAR(50) DEFAULT 'PENDING',
+  matched_item_id UUID REFERENCES public.lost_items(id) ON DELETE SET NULL,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lost_claims_status ON public.lost_claims(status);
+CREATE INDEX IF NOT EXISTS idx_lost_claims_category ON public.lost_claims(category);
+
+CREATE TABLE IF NOT EXISTS public.lost_categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code VARCHAR(50) UNIQUE NOT NULL,
+  name VARCHAR(100) UNIQUE NOT NULL,
+  icon VARCHAR(20) DEFAULT '📦',
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.crop_tokens (
+  token VARCHAR(64) PRIMARY KEY,
+  member_id UUID NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  discord_id VARCHAR(32) NOT NULL,
+  source_image_url TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_crop_tokens_expires ON public.crop_tokens(expires_at, used_at);
+CREATE INDEX IF NOT EXISTS idx_crop_tokens_member ON public.crop_tokens(member_id);
+
+CREATE TABLE IF NOT EXISTS public.system_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  level TEXT NOT NULL DEFAULT 'ERROR',
+  source TEXT NOT NULL DEFAULT 'BOT',
+  title TEXT,
+  message TEXT NOT NULL,
+  stack TEXT,
+  metadata JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_system_logs_created_at ON public.system_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS public.profile_edit_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  member_id UUID NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
+  discord_id TEXT NOT NULL,
+  old_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  new_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  approved_by TEXT,
+  rejection_reason TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_edit_requests_status ON public.profile_edit_requests(status);
+CREATE INDEX IF NOT EXISTS idx_edit_requests_member ON public.profile_edit_requests(member_id);
+
+ALTER TABLE IF EXISTS public.cases
+  DROP CONSTRAINT IF EXISTS cases_assigned_officer_id_fkey,
+  ADD CONSTRAINT cases_assigned_officer_id_fkey
+  FOREIGN KEY (assigned_officer_id)
+  REFERENCES public.members(id)
+  ON DELETE SET NULL;
+
+ALTER TABLE IF EXISTS public.lost_items
+  ADD COLUMN IF NOT EXISTS gdrive_file_id TEXT,
+  ADD COLUMN IF NOT EXISTS gdrive_url TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+-- 5. ตาราง bot_sessions (Stateful Bot Session Persistence)
+CREATE TABLE IF NOT EXISTS public.bot_sessions (
+  id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  namespace TEXT NOT NULL,
+  key TEXT NOT NULL,
+  value JSONB NOT NULL DEFAULT '{}'::jsonb,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT uq_bot_sessions_ns_key UNIQUE (namespace, key)
+);
+CREATE INDEX IF NOT EXISTS idx_bot_sessions_lookup ON public.bot_sessions (namespace, key);
+CREATE INDEX IF NOT EXISTS idx_bot_sessions_expiry ON public.bot_sessions (expires_at);
+
+CREATE OR REPLACE FUNCTION public.handle_bot_sessions_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = timezone('utc'::text, now());
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tr_bot_sessions_updated_at ON public.bot_sessions;
+CREATE TRIGGER tr_bot_sessions_updated_at
+  BEFORE UPDATE ON public.bot_sessions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_bot_sessions_updated_at();
+
+-- 6. ตาราง dispatch_logs (Executive Tactical Dispatch & AI Voice Alert)
+CREATE TABLE IF NOT EXISTS public.dispatch_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_discord_id TEXT NOT NULL,
+  sender_name TEXT NOT NULL,
+  sender_role TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('PATROL', 'INVESTIGATION', 'ASSEMBLY', 'ANNOUNCEMENT')),
+  mention_target TEXT NOT NULL DEFAULT 'none',
+  original_text TEXT NOT NULL,
+  ai_text TEXT,
+  selected_version TEXT NOT NULL CHECK (selected_version IN ('original', 'ai')),
+  final_text TEXT NOT NULL,
+  discord_message_id TEXT,
+  discord_channel_id TEXT,
+  acknowledged_officers JSONB DEFAULT '[]'::jsonb,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_dispatch_logs_created_at ON public.dispatch_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_dispatch_logs_sender ON public.dispatch_logs(sender_discord_id);
+
 COMMIT;

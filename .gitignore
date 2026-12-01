@@ -14,10 +14,19 @@ yarn-debug.log*
 yarn-error.log*
 *.log
 lost_items_cache.json
+attendance_db.json
+lost_found_db.json
+cases_cache.json
+dispatch_logs_cache.json
+data/*.json
+
+# Agent metadata (kept local only)
+.agents/
 
 # Uploads
 public/uploads/*
 !public/uploads/.gitkeep
+*.mp4
 
 # OS & Editor
 .DS_Store

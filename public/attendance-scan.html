@@ -496,7 +496,10 @@
         </div>
       </div>
 
-      <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+      <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center flex-wrap">
+        <button type="button" onclick="window.SarawatUtils?.returnToDiscord ? window.SarawatUtils.returnToDiscord('') : (window.location.href='discord://discord.com/channels/@me')" class="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow">
+          <span>💬</span> <span>กลับ Discord</span>
+        </button>
         <a href="/" class="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
           <span>📊</span> <span>ดูแดชบอร์ดสรุปยอด</span>
         </a>
@@ -790,8 +793,7 @@
         { duty_id: "MS2", name: "นายศรัณยพงศ์ วงศ์สุวรรณ", nickname: "นาย", class_room: "5/7 (33)", is_deputy: true, profile_image_url: KNOWN_OFFICER_PHOTOS['MS2'] },
         { duty_id: "MS3", name: "นางสาวพรนัชชา ประสมพงค์", nickname: "น้ำชา", class_room: "5/5 (3)", profile_image_url: KNOWN_OFFICER_PHOTOS['MS3'] },
         { duty_id: "MS4", name: "นางสาวพิมพิพัฒณ์ รักษาทางดี", nickname: "พิมมี่", class_room: "5/7 (27)", profile_image_url: KNOWN_OFFICER_PHOTOS['MS4'] },
-        { duty_id: "M1", name: "นางสาวปวีณธิดา ประกอบแก้ว", nickname: "แบม", class_room: "5/7 (36)", profile_image_url: KNOWN_OFFICER_PHOTOS['M1'] },
-        { duty_id: "M2", name: "นายทดลอง จำยองสำพาสอนฝฝิน", nickname: "ทดลอง", class_room: "5/2 (12)", profile_image_url: KNOWN_OFFICER_PHOTOS['M2'] }
+        { duty_id: "M1", name: "นางสาวปวีณธิดา ประกอบแก้ว", nickname: "แบม", class_room: "5/7 (36)", profile_image_url: KNOWN_OFFICER_PHOTOS['M1'] }
       ],
       T: [
         { duty_id: "TS1", name: "นายณิชกานต์ คำไชย", nickname: "น้ำเหนือ", class_room: "5/7 (36)", is_head: true, profile_image_url: KNOWN_OFFICER_PHOTOS['TS1'] },
@@ -3040,6 +3042,6 @@
       }
     });
   </script>
-  <script src="/assets/nav-auth.js"></script>
+  <script src="/assets/js/sarawat-utils.js"></script>
 </body>
 </html>

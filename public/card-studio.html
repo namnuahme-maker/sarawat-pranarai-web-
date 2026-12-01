@@ -26,6 +26,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- Universal Global Layout & Shared Component Controller -->
+  <script src="/assets/js/sarawat-utils.js"></script>
   <script src="/assets/js/global-layout.js" defer></script>
 
   <style>
@@ -116,7 +117,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       
       <!-- Canvas Display Zone -->
-      <div class="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-tactical-950 border border-tactical-border flex flex-col items-center justify-center relative min-h-[740px]">
+      <div class="lg:col-span-7 p-4 sm:p-6 rounded-2xl bg-tactical-950 border border-tactical-border flex flex-col items-center justify-center relative min-h-[480px] sm:min-h-[740px] overflow-hidden">
         
         <div class="text-[11px] font-mono text-slate-400 mb-3 flex items-center gap-3">
           <span>430 × 680 px (CR80)</span>
@@ -124,13 +125,15 @@
           <span class="text-amber-400">คลิกที่ข้อความหรือรูปเพื่อจัดตำแหน่ง</span>
         </div>
 
-        <!-- Fabric Canvas Dropzone -->
-        <div id="studio-dropzone" class="relative rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden border border-slate-700/60" style="width: 430px; height: 680px; background: #ffffff;">
-          <canvas id="studio-canvas" width="430" height="680"></canvas>
-          
-          <div id="studio-drop-overlay" class="absolute inset-0 bg-blue-600/80 backdrop-blur-sm border-4 border-dashed border-white hidden flex flex-col items-center justify-center text-white z-50 pointer-events-none">
-            <span class="text-4xl animate-bounce">📥</span>
-            <p class="font-bold text-sm mt-2">วางไฟล์รูปภาพที่นี่</p>
+        <!-- Responsive Scaled Wrapper for CR80 Fabric Canvas -->
+        <div id="studio-scale-outer" class="w-full flex justify-center overflow-hidden">
+          <div id="studio-dropzone" class="relative rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden border border-slate-700/60 origin-top" style="width: 430px; height: 680px; background: #ffffff;">
+            <canvas id="studio-canvas" width="430" height="680"></canvas>
+            
+            <div id="studio-drop-overlay" class="absolute inset-0 bg-blue-600/80 backdrop-blur-sm border-4 border-dashed border-white hidden flex flex-col items-center justify-center text-white z-50 pointer-events-none">
+              <span class="text-4xl animate-bounce">📥</span>
+              <p class="font-bold text-sm mt-2">วางไฟล์รูปภาพที่นี่</p>
+            </div>
           </div>
         </div>
 
@@ -694,249 +697,7 @@
       }, 3000);
     }
 
-    const COMMON_NICKNAMES = {
-      // ผู้ใช้ระบุเจาะจง
-      'ปอร์เช่': 'PORSCHE',
-      'ปอเช่': 'PORSCHE',
-      'พอร์ช': 'PORSCHE',
-      'กันดั้ม': 'GUNDAM',
-      'กันดัม': 'GUNDAM',
-      'ออกัส': 'AUGUST',
-      'ออกัสท์': 'AUGUST',
-      'ออร์กัส': 'AUGUST',
-      'ออม': 'AOM',
-      'ออมสิน': 'AOMSIN',
-      'ออมมี่': 'AOMMY',
-
-      // ชื่อเล่นยอดนิยมทั่วไป
-      'น้ำเหนือ': 'NAMNUAH',
-      'นำเหนือ': 'NAMNUAH',
-      'น้ำ': 'NAM',
-      'น้ำำ': 'NAM',
-      'น้ำชา': 'NAMCHA',
-      'น้ำตาล': 'NAMTAN',
-      'น้ำหวาน': 'NAMWAN',
-      'น้ำผึ้ง': 'NAMPEUNG',
-      'ปัน': 'PUN',
-      'ปันปัน': 'PUNPUN',
-      'ปิ่น': 'PIN',
-      'คิว': 'Q',
-      'แบงก์': 'BANK',
-      'แบงค์': 'BANK',
-      'กานต์': 'KANT',
-      'บีม': 'BEAM',
-      'ภีม': 'PEEM',
-      'ภีมะ': 'PEEMA',
-      'นาย': 'NINE',
-      'พิมมี่': 'PIMMY',
-      'นน': 'NON',
-      'นนท์': 'NON',
-      'นนท': 'NON',
-      'ดิสดิส': 'DISDIS',
-      'โบ๊ท': 'BOAT',
-      'โบ๊ต': 'BOAT',
-      'บอส': 'BOSS',
-      'เบสท์': 'BEST',
-      'เบส': 'BEST',
-      'อาร์ม': 'ARM',
-      'ไอซ์': 'ICE',
-      'กาย': 'GUY',
-      'มิว': 'MEW',
-      'ภูมิ': 'POOM',
-      'วิน': 'WIN',
-      'นิว': 'NEW',
-      'ฟลุ๊ค': 'FLUKE',
-      'ฟลุ๊คส์': 'FLUKE',
-      'ฟลุค': 'FLUKE',
-      'กันต์': 'GUN',
-      'กัน': 'GUN',
-      'มาร์ค': 'MARK',
-      'มาร์คัส': 'MARCUS',
-      'เกม': 'GAME',
-      'เกมส์': 'GAME',
-      'ก้อง': 'KONG',
-      'เฟิร์ส': 'FIRST',
-      'บิว': 'BEW',
-      'เต้': 'TAE',
-      'ตูน': 'TOON',
-      'ต้น': 'TON',
-      'นัท': 'NUT',
-      'พี': 'PEE',
-      'พีท': 'PETE',
-      'กอล์ฟ': 'GOLF',
-      'กิ๊ฟ': 'GIFT',
-      'แอน': 'ANN',
-      'ฟ้า': 'FAH',
-      'พลอย': 'PLOY',
-      'มายด์': 'MIND',
-      'มาย': 'MIND',
-      'เฟิร์น': 'FERN',
-      'มุก': 'MOOK',
-      'บิวตี้': 'BEAUTY',
-      'เจมส์': 'JAMES',
-      'ปอนด์': 'POUND',
-      'โฟกัส': 'FOCUS',
-      'มิกซ์': 'MIX',
-      'ออฟ': 'OFF',
-      'เต๋า': 'TAO',
-      'ท็อป': 'TOP',
-      'มิ้น': 'MINT',
-      'มินต์': 'MINT',
-      'แพร': 'PRAE',
-      'แพรว': 'PRAEW',
-      'แพรวา': 'PRAEWA',
-      'พิม': 'PIM',
-      'พิมพ์': 'PIM',
-      'บอม': 'BOMB',
-      'บอมบ์': 'BOMB',
-      'เบียร์': 'BEER',
-      'วิว': 'VIEW',
-      'โอ๊ค': 'OAK',
-      'เอิร์ธ': 'EARTH',
-      'เอิร์ท': 'EARTH',
-      'ข้าว': 'KHAO',
-      'ข้าวหอม': 'KHAOHOM',
-      'เนย': 'NOEY',
-      'เตย': 'TOEY',
-      'เต้ย': 'TOEY',
-      'เป็ด': 'PED',
-      'ไก่': 'KAI',
-      'หมู': 'MOO',
-      'ปลา': 'PLA',
-      'กัปตัน': 'CAPTAIN',
-      'จูเนียร์': 'JUNIOR',
-      'วินเนอร์': 'WINNER',
-      'ไตเติ้ล': 'TITLE',
-      'ออโต้': 'AUTO',
-      'ฟิล์ม': 'FILM',
-      'ฟิวส์': 'FUSE',
-      'โอม': 'OHM',
-      'ต้า': 'TAR',
-      'ต้าร์': 'TAR',
-      'ตั้ม': 'TUM',
-      'ดรีม': 'DREAM',
-      'คอปเตอร์': 'COPTER',
-      'การ์ตูน': 'CARTOON',
-      'สกาย': 'SKY',
-      'พีช': 'PEACH',
-      'แจ็ค': 'JACK',
-      'แชมป์': 'CHAMP',
-      'เบนซ์': 'BENZ',
-      'บาส': 'BAS',
-      'บอล': 'BALL',
-      'แป้ง': 'PANG',
-      'ฝน': 'FON',
-      'ฝ้าย': 'FAI',
-      'หยก': 'YOK',
-      'เมย์': 'MAY',
-      'มด': 'MOD',
-      'ปู': 'POO',
-      'กุ้ง': 'KOONG',
-      'ส้ม': 'SOM',
-      'เจ': 'JAY',
-      'จอย': 'JOY',
-      'เจน': 'JANE',
-      'จูน': 'JUNE',
-      'ซัน': 'SUN',
-      'นิก': 'NICK',
-      'ปาล์ม': 'PALM',
-      'ปิง': 'PING',
-      'ต้อม': 'TOM',
-      'บอย': 'BOY',
-      'เอม': 'AIM',
-      'แอม': 'AM',
-      'อิง': 'ING',
-      'อาร์ต': 'ART',
-      'เชน': 'SHANE',
-      'มิน': 'MIN',
-      'นิวตัน': 'NEWTON',
-      'ตั๊ก': 'TUK',
-      'อั้ม': 'AUM',
-      'อุ้ม': 'AUM'
-    };
-
-    function romanizeThaiNickname(thai) {
-      if (!thai) return 'SARAWAT';
-      const clean = thai.trim();
-      if (!clean || clean === '.' || clean === '-') return 'SARAWAT';
-
-      // 1. If already English / Latin characters
-      if (/^[A-Za-z0-9_\-\s]+$/.test(clean)) {
-        return clean.toUpperCase();
-      }
-
-      // 2. Direct dictionary lookup
-      if (COMMON_NICKNAMES[clean]) {
-        return COMMON_NICKNAMES[clean];
-      }
-
-      // 3. Strip tone marks (วรรณยุกต์: ่ ้ ๊ ๋ ์ ็ ํ ๎)
-      const withoutTones = clean.replace(/[\u0E48-\u0E4C\u0E47\u0E4D\u0E4E\u0E3A]/g, '');
-      if (COMMON_NICKNAMES[withoutTones]) {
-        return COMMON_NICKNAMES[withoutTones];
-      }
-
-      // 4. Strip silenced letters with Than-tha-khat / Ga-run (e.g. ร์ ์ ธ์ ฆ์ ภ์)
-      const withoutGarun = clean.replace(/[ก-ฮ][\u0E30-\u0E39]?\u0E4C/g, '');
-      if (COMMON_NICKNAMES[withoutGarun]) {
-        return COMMON_NICKNAMES[withoutGarun];
-      }
-      const cleanWithoutGarunTones = withoutGarun.replace(/[\u0E48-\u0E4C\u0E47\u0E4D\u0E4E\u0E3A]/g, '');
-      if (COMMON_NICKNAMES[cleanWithoutGarunTones]) {
-        return COMMON_NICKNAMES[cleanWithoutGarunTones];
-      }
-
-      // 5. Intelligent Phonetic Romanization Algorithm
-      let res = clean.replace(/[ก-ฮ][\u0E30-\u0E39]?\u0E4C/g, ''); // strip silent letters
-      res = res.replace(/[\u0E48-\u0E4B]/g, ''); // strip tone marks
-
-      // Multi-character vowel combinations
-      res = res.replace(/เ([ก-ฮ])ือ([ก-ฮ]?)/g, '$1UAH$2');
-      res = res.replace(/เ([ก-ฮ])ีย([ก-ฮ]?)/g, '$1IA$2');
-      res = res.replace(/แ([ก-ฮ])ว/g, '$1AEW');
-      res = res.replace(/เ([ก-ฮ])ย/g, '$1OEY');
-      res = res.replace(/เ([ก-ฮ])า/g, '$1AO');
-      res = res.replace(/โ([ก-ฮ])ะ/g, '$1O');
-      res = res.replace(/โ([ก-ฮ])([ก-ฮ]?)/g, '$1O$2');
-      res = res.replace(/แ([ก-ฮ])([ก-ฮ]?)/g, '$1AE$2');
-      res = res.replace(/เ([ก-ฮ])([ก-ฮ]?)/g, '$1E$2');
-      res = res.replace(/ไ([ก-ฮ])/g, '$1AI');
-      res = res.replace(/ใ([ก-ฮ])/g, '$1AI');
-      res = res.replace(/ำ/g, 'AM');
-      res = res.replace(/([ก-ฮ])ั([ก-ฮ])/g, '$1U$2');
-      res = res.replace(/([ก-ฮ])็([ก-ฮ])/g, '$1O$2');
-      res = res.replace(/([ก-ฮ])อ([ก-ฮ])/g, '$1OR$2');
-      res = res.replace(/า/g, 'A');
-      res = res.replace(/ิ/g, 'I');
-      res = res.replace(/ี/g, 'EE');
-      res = res.replace(/ึ/g, 'EU');
-      res = res.replace(/ื/g, 'EU');
-      res = res.replace(/ุ/g, 'U');
-      res = res.replace(/ู/g, 'OO');
-
-      const consonants = {
-        'ก': 'K', 'ข': 'KH', 'ฃ': 'KH', 'ค': 'KH', 'ฅ': 'KH', 'ฆ': 'KH',
-        'ง': 'NG', 'จ': 'J', 'ฉ': 'CH', 'ช': 'CH', 'ซ': 'S', 'ฌ': 'CH',
-        'ญ': 'Y', 'ด': 'D', 'ต': 'T', 'ถ': 'TH', 'ท': 'TH', 'ธ': 'TH',
-        'น': 'N', 'บ': 'B', 'ป': 'P', 'ผ': 'PH', 'ฝ': 'F', 'พ': 'PH',
-        'ฟ': 'F', 'ภ': 'PH', 'ม': 'M', 'ย': 'Y', 'ร': 'R', 'ล': 'L',
-        'ว': 'W', 'ศ': 'S', 'ษ': 'S', 'ส': 'S', 'ห': 'H', 'ฬ': 'L',
-        'อ': 'A', 'ฮ': 'H'
-      };
-
-      let out = '';
-      for (let i = 0; i < res.length; i++) {
-        const ch = res[i];
-        if (consonants[ch] !== undefined) {
-          out += consonants[ch];
-        } else if (/[A-Z0-9]/i.test(ch)) {
-          out += ch.toUpperCase();
-        }
-      }
-
-      out = out.replace(/[^A-Z0-9]/g, '');
-      return out || 'SARAWAT';
-    }
+    // COMMON_NICKNAMES & romanizeThaiNickname loaded from /assets/js/sarawat-utils.js
 
     // Initialize Canvas & App
     async function initStudio() {
@@ -977,8 +738,39 @@
         console.warn('Failed to load members for studio preview:', e);
       }
 
+      // Responsive mobile scale for 430px CR80 canvas
+      function fitStudioDropzone() {
+        const outer = document.getElementById('studio-scale-outer');
+        const dz = document.getElementById('studio-dropzone');
+        if (!outer || !dz) return;
+        const avail = outer.clientWidth || window.innerWidth - 32;
+        const scale = avail < 430 ? Math.max(0.55, avail / 440) : 1;
+        dz.style.transform = scale < 1 ? `scale(${scale})` : '';
+        outer.style.height = scale < 1 ? `${Math.ceil(680 * scale) + 12}px` : '';
+      }
+      fitStudioDropzone();
+      window.addEventListener('resize', fitStudioDropzone);
+
+      // Select requested officer via ?id= / ?memberId= / ?dutyId= if provided
+      const cardParams = new URLSearchParams(window.location.search);
+      const requestedId = cardParams.get('id') || cardParams.get('memberId');
+      const requestedDutyId = cardParams.get('dutyId');
+      let initialMember = SAMPLE_MEMBER;
+      if (allMembers.length > 0 && (requestedId || requestedDutyId)) {
+        const matched = allMembers.find(m =>
+          (requestedId && (String(m.id) === String(requestedId) || String(m.discord_id) === String(requestedId))) ||
+          (requestedDutyId && String(m.duty_id).toUpperCase() === String(requestedDutyId).toUpperCase())
+        );
+        if (matched) {
+          initialMember = matched;
+          activeStudioMember = matched;
+          const sel = document.getElementById('studio-member-select');
+          if (sel) sel.value = matched.id;
+        }
+      }
+
       // Initial Canvas Render
-      await renderConfigToCanvas(SAMPLE_MEMBER);
+      await renderConfigToCanvas(initialMember);
       updateBgStatusUI();
 
       // Event Listeners
@@ -2246,6 +2038,5 @@
 
     window.addEventListener('DOMContentLoaded', initStudio);
   </script>
-  <script src="/assets/nav-auth.js"></script>
 </body>
 </html>

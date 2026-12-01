@@ -563,68 +563,7 @@ dialog::backdrop {
   }
 }
 
-/* ========================================================== */
-/* 🌊 DEEP NAVY GLASSMORPHISM THEME (LOST & FOUND & PORTALS) */
-/* ========================================================== */
-.bg-tactical-navy-gradient {
-  background: radial-gradient(circle at 50% -10%, #0d2347 0%, #061124 50%, #020611 100%) fixed !important;
-  background-attachment: fixed !important;
-}
-
-/* Glassmorphism Surface Tokens */
-.glass-navy-panel,
-.bg-midnight-900 {
-  background-color: rgba(9, 22, 46, 0.72) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  border-color: rgba(56, 189, 248, 0.18) !important;
-}
-
-.bg-midnight-950 {
-  background-color: rgba(5, 12, 27, 0.85) !important;
-  border-color: rgba(56, 189, 248, 0.16) !important;
-}
-
-.bg-midnight-850 {
-  background-color: rgba(14, 31, 63, 0.75) !important;
-  backdrop-filter: blur(8px) !important;
-  border-color: rgba(56, 189, 248, 0.2) !important;
-}
-
-.bg-midnight-800 {
-  background-color: rgba(20, 42, 83, 0.8) !important;
-}
-
-/* Soft Cyan & Sky Border Overrides */
-.border-midnight-700,
-.border-midnight-700\/80 {
-  border-color: rgba(56, 189, 248, 0.18) !important;
-}
-
-.border-midnight-700\/60 {
-  border-color: rgba(56, 189, 248, 0.12) !important;
-}
-
-.border-midnight-600 {
-  border-color: rgba(56, 189, 248, 0.28) !important;
-}
-
-/* Deep Navy Card Interactions */
-#items-grid > div {
-  background: rgba(9, 22, 46, 0.75) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border-color: rgba(56, 189, 248, 0.18) !important;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-#items-grid > div:hover {
-  border-color: rgba(56, 189, 248, 0.45) !important;
-  box-shadow: 0 12px 32px -8px rgba(6, 182, 212, 0.22), 0 0 18px -4px rgba(56, 189, 248, 0.18) !important;
-  transform: translateY(-2px);
-}
-
-/* Enhanced Focus Glow */
+/* Lost & Found page-specific .bg-midnight-* glass styles moved to lost-found.html */
 .glass-navy-input:focus,
 input[type="text"]:focus,
 input[type="search"]:focus,

@@ -16,8 +16,17 @@ test('Attendance Selfie - Dedicated Check-in HTML Page Verification', () => {
 });
 
 test('Attendance Selfie - Web Server Route and Endpoints Verification', () => {
-  const serverPath = path.join(__dirname, '..', 'server.js');
-  const serverContent = fs.readFileSync(serverPath, 'utf8');
+  const webRoot = path.join(__dirname, '..');
+  const backendFiles = [
+    path.join(webRoot, 'server.js'),
+    ...['middleware', 'services', 'routes'].flatMap((dir) => {
+      const full = path.join(webRoot, dir);
+      return fs.existsSync(full)
+        ? fs.readdirSync(full).filter((f) => f.endsWith('.js')).map((f) => path.join(full, f))
+        : [];
+    })
+  ];
+  const serverContent = backendFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 
   assert.ok(serverContent.includes('/attendance-checkin'), 'Must serve /attendance-checkin route');
   assert.ok(serverContent.includes('/api/attendance/selfie-info'), 'Must have selfie-info endpoint');
@@ -39,8 +48,17 @@ test('Attendance Scan Dashboard - 5-Second Center Celebration Popup Modal', () =
 });
 
 test('Discord Bot - Daily Duty Reminder Check-in Button and Leader Approval', () => {
-  const botPath = path.join(__dirname, '..', '..', 'bot', 'bot.js');
-  const botContent = fs.readFileSync(botPath, 'utf8');
+  const botRoot = path.join(__dirname, '..', '..', 'bot');
+  const botFiles = [
+    path.join(botRoot, 'bot.js'),
+    ...['lib', 'handlers'].flatMap((dir) => {
+      const full = path.join(botRoot, dir);
+      return fs.existsSync(full)
+        ? fs.readdirSync(full).filter((f) => f.endsWith('.js')).map((f) => path.join(full, f))
+        : [];
+    })
+  ];
+  const botContent = botFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
 
   assert.ok(botContent.includes('attendance-checkin.html?auth='), 'Must generate check-in link in duty reminder');
   assert.ok(botContent.includes('btn_att_approve_'), 'Must handle leader approval button interaction');

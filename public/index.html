@@ -36,6 +36,7 @@
   </style>
 
   <!-- Universal Global Layout & Shared Component Controller -->
+  <script src="/assets/js/sarawat-utils.js"></script>
   <script src="/assets/js/global-layout.js" defer></script>
 </head>
 <body class="min-h-screen flex flex-col text-slate-200 overflow-x-hidden w-full max-w-full">
@@ -1626,41 +1627,7 @@
       }).join('');
     }
 
-    // Helper function: จัดเรียงรายชื่อสารวัตรตาม ระดับชั้น (ม.4 -> ม.5 -> ม.6) -> ห้อง (1 -> N) -> เลขที่ (1 -> N) -> รหัส OMR/เวร
-    function getMemberSortKey(member) {
-      if (!member) return { isTeacher: false, grade: 99, room: 99, studentNo: 999 };
-      const isTeacher = member.role === 'TEACHER' || member.shift_role === 'TEACHER';
-      if (isTeacher) return { isTeacher: true, grade: 0, room: 0, studentNo: 0 };
-
-      const rawGc = String(member.grade_class || member.class_room || '').trim();
-      const gcMatch = rawGc.match(/(?:ม\.?\s*)?(\d+)\s*[/.-]\s*(\d+)/i);
-      const grade = gcMatch ? parseInt(gcMatch[1], 10) : 99;
-      const room = gcMatch ? parseInt(gcMatch[2], 10) : 99;
-
-      let studentNo = 999;
-      if (member.student_no !== null && member.student_no !== undefined && member.student_no !== '') {
-        const parsedNo = parseInt(String(member.student_no).replace(/\D/g, ''), 10);
-        if (!isNaN(parsedNo)) studentNo = parsedNo;
-      }
-      if (studentNo === 999) {
-        const noMatch = rawGc.match(/\((\d+)\)/);
-        if (noMatch) studentNo = parseInt(noMatch[1], 10);
-      }
-      return { isTeacher: false, grade, room, studentNo };
-    }
-
-    function sortMembersByGradeRoomNumber(members) {
-      if (!Array.isArray(members)) return [];
-      return [...members].sort((a, b) => {
-        const keyA = getMemberSortKey(a);
-        const keyB = getMemberSortKey(b);
-        if (keyA.isTeacher !== keyB.isTeacher) return keyA.isTeacher ? -1 : 1;
-        if (keyA.grade !== keyB.grade) return keyA.grade - keyB.grade;
-        if (keyA.room !== keyB.room) return keyA.room - keyB.room;
-        if (keyA.studentNo !== keyB.studentNo) return keyA.studentNo - keyB.studentNo;
-        return String(a.duty_id || '').localeCompare(String(b.duty_id || ''));
-      });
-    }
+    // getMemberSortKey & sortMembersByGradeRoomNumber loaded from /assets/js/sarawat-utils.js
 
     // 7. Render Officer Roster Grid
     function renderRoster(members) {
@@ -2053,249 +2020,7 @@
       renderCases(allCases);
     }
 
-    const COMMON_NICKNAMES = {
-      // ผู้ใช้ระบุเจาะจง
-      'ปอร์เช่': 'PORSCHE',
-      'ปอเช่': 'PORSCHE',
-      'พอร์ช': 'PORSCHE',
-      'กันดั้ม': 'GUNDAM',
-      'กันดัม': 'GUNDAM',
-      'ออกัส': 'AUGUST',
-      'ออกัสท์': 'AUGUST',
-      'ออร์กัส': 'AUGUST',
-      'ออม': 'AOM',
-      'ออมสิน': 'AOMSIN',
-      'ออมมี่': 'AOMMY',
-
-      // ชื่อเล่นยอดนิยมทั่วไป
-      'น้ำเหนือ': 'NAMNUAH',
-      'นำเหนือ': 'NAMNUAH',
-      'น้ำ': 'NAM',
-      'น้ำำ': 'NAM',
-      'น้ำชา': 'NAMCHA',
-      'น้ำตาล': 'NAMTAN',
-      'น้ำหวาน': 'NAMWAN',
-      'น้ำผึ้ง': 'NAMPEUNG',
-      'ปัน': 'PUN',
-      'ปันปัน': 'PUNPUN',
-      'ปิ่น': 'PIN',
-      'คิว': 'Q',
-      'แบงก์': 'BANK',
-      'แบงค์': 'BANK',
-      'กานต์': 'KANT',
-      'บีม': 'BEAM',
-      'ภีม': 'PEEM',
-      'ภีมะ': 'PEEMA',
-      'นาย': 'NINE',
-      'พิมมี่': 'PIMMY',
-      'นน': 'NON',
-      'นนท์': 'NON',
-      'นนท': 'NON',
-      'ดิสดิส': 'DISDIS',
-      'โบ๊ท': 'BOAT',
-      'โบ๊ต': 'BOAT',
-      'บอส': 'BOSS',
-      'เบสท์': 'BEST',
-      'เบส': 'BEST',
-      'อาร์ม': 'ARM',
-      'ไอซ์': 'ICE',
-      'กาย': 'GUY',
-      'มิว': 'MEW',
-      'ภูมิ': 'POOM',
-      'วิน': 'WIN',
-      'นิว': 'NEW',
-      'ฟลุ๊ค': 'FLUKE',
-      'ฟลุ๊คส์': 'FLUKE',
-      'ฟลุค': 'FLUKE',
-      'กันต์': 'GUN',
-      'กัน': 'GUN',
-      'มาร์ค': 'MARK',
-      'มาร์คัส': 'MARCUS',
-      'เกม': 'GAME',
-      'เกมส์': 'GAME',
-      'ก้อง': 'KONG',
-      'เฟิร์ส': 'FIRST',
-      'บิว': 'BEW',
-      'เต้': 'TAE',
-      'ตูน': 'TOON',
-      'ต้น': 'TON',
-      'นัท': 'NUT',
-      'พี': 'PEE',
-      'พีท': 'PETE',
-      'กอล์ฟ': 'GOLF',
-      'กิ๊ฟ': 'GIFT',
-      'แอน': 'ANN',
-      'ฟ้า': 'FAH',
-      'พลอย': 'PLOY',
-      'มายด์': 'MIND',
-      'มาย': 'MIND',
-      'เฟิร์น': 'FERN',
-      'มุก': 'MOOK',
-      'บิวตี้': 'BEAUTY',
-      'เจมส์': 'JAMES',
-      'ปอนด์': 'POUND',
-      'โฟกัส': 'FOCUS',
-      'มิกซ์': 'MIX',
-      'ออฟ': 'OFF',
-      'เต๋า': 'TAO',
-      'ท็อป': 'TOP',
-      'มิ้น': 'MINT',
-      'มินต์': 'MINT',
-      'แพร': 'PRAE',
-      'แพรว': 'PRAEW',
-      'แพรวา': 'PRAEWA',
-      'พิม': 'PIM',
-      'พิมพ์': 'PIM',
-      'บอม': 'BOMB',
-      'บอมบ์': 'BOMB',
-      'เบียร์': 'BEER',
-      'วิว': 'VIEW',
-      'โอ๊ค': 'OAK',
-      'เอิร์ธ': 'EARTH',
-      'เอิร์ท': 'EARTH',
-      'ข้าว': 'KHAO',
-      'ข้าวหอม': 'KHAOHOM',
-      'เนย': 'NOEY',
-      'เตย': 'TOEY',
-      'เต้ย': 'TOEY',
-      'เป็ด': 'PED',
-      'ไก่': 'KAI',
-      'หมู': 'MOO',
-      'ปลา': 'PLA',
-      'กัปตัน': 'CAPTAIN',
-      'จูเนียร์': 'JUNIOR',
-      'วินเนอร์': 'WINNER',
-      'ไตเติ้ล': 'TITLE',
-      'ออโต้': 'AUTO',
-      'ฟิล์ม': 'FILM',
-      'ฟิวส์': 'FUSE',
-      'โอม': 'OHM',
-      'ต้า': 'TAR',
-      'ต้าร์': 'TAR',
-      'ตั้ม': 'TUM',
-      'ดรีม': 'DREAM',
-      'คอปเตอร์': 'COPTER',
-      'การ์ตูน': 'CARTOON',
-      'สกาย': 'SKY',
-      'พีช': 'PEACH',
-      'แจ็ค': 'JACK',
-      'แชมป์': 'CHAMP',
-      'เบนซ์': 'BENZ',
-      'บาส': 'BAS',
-      'บอล': 'BALL',
-      'แป้ง': 'PANG',
-      'ฝน': 'FON',
-      'ฝ้าย': 'FAI',
-      'หยก': 'YOK',
-      'เมย์': 'MAY',
-      'มด': 'MOD',
-      'ปู': 'POO',
-      'กุ้ง': 'KOONG',
-      'ส้ม': 'SOM',
-      'เจ': 'JAY',
-      'จอย': 'JOY',
-      'เจน': 'JANE',
-      'จูน': 'JUNE',
-      'ซัน': 'SUN',
-      'นิก': 'NICK',
-      'ปาล์ม': 'PALM',
-      'ปิง': 'PING',
-      'ต้อม': 'TOM',
-      'บอย': 'BOY',
-      'เอม': 'AIM',
-      'แอม': 'AM',
-      'อิง': 'ING',
-      'อาร์ต': 'ART',
-      'เชน': 'SHANE',
-      'มิน': 'MIN',
-      'นิวตัน': 'NEWTON',
-      'ตั๊ก': 'TUK',
-      'อั้ม': 'AUM',
-      'อุ้ม': 'AUM'
-    };
-
-    function romanizeThaiNickname(thai) {
-      if (!thai) return 'SARAWAT';
-      const clean = thai.trim();
-      if (!clean || clean === '.' || clean === '-') return 'SARAWAT';
-
-      // 1. If already English / Latin characters
-      if (/^[A-Za-z0-9_\-\s]+$/.test(clean)) {
-        return clean.toUpperCase();
-      }
-
-      // 2. Direct dictionary lookup
-      if (COMMON_NICKNAMES[clean]) {
-        return COMMON_NICKNAMES[clean];
-      }
-
-      // 3. Strip tone marks (วรรณยุกต์: ่ ้ ๊ ๋ ์ ็ ํ ๎)
-      const withoutTones = clean.replace(/[\u0E48-\u0E4C\u0E47\u0E4D\u0E4E\u0E3A]/g, '');
-      if (COMMON_NICKNAMES[withoutTones]) {
-        return COMMON_NICKNAMES[withoutTones];
-      }
-
-      // 4. Strip silenced letters with Than-tha-khat / Ga-run (e.g. ร์ ์ ธ์ ฆ์ ภ์)
-      const withoutGarun = clean.replace(/[ก-ฮ][\u0E30-\u0E39]?\u0E4C/g, '');
-      if (COMMON_NICKNAMES[withoutGarun]) {
-        return COMMON_NICKNAMES[withoutGarun];
-      }
-      const cleanWithoutGarunTones = withoutGarun.replace(/[\u0E48-\u0E4C\u0E47\u0E4D\u0E4E\u0E3A]/g, '');
-      if (COMMON_NICKNAMES[cleanWithoutGarunTones]) {
-        return COMMON_NICKNAMES[cleanWithoutGarunTones];
-      }
-
-      // 5. Intelligent Phonetic Romanization Algorithm
-      let res = clean.replace(/[ก-ฮ][\u0E30-\u0E39]?\u0E4C/g, ''); // strip silent letters
-      res = res.replace(/[\u0E48-\u0E4B]/g, ''); // strip tone marks
-
-      // Multi-character vowel combinations
-      res = res.replace(/เ([ก-ฮ])ือ([ก-ฮ]?)/g, '$1UAH$2');
-      res = res.replace(/เ([ก-ฮ])ีย([ก-ฮ]?)/g, '$1IA$2');
-      res = res.replace(/แ([ก-ฮ])ว/g, '$1AEW');
-      res = res.replace(/เ([ก-ฮ])ย/g, '$1OEY');
-      res = res.replace(/เ([ก-ฮ])า/g, '$1AO');
-      res = res.replace(/โ([ก-ฮ])ะ/g, '$1O');
-      res = res.replace(/โ([ก-ฮ])([ก-ฮ]?)/g, '$1O$2');
-      res = res.replace(/แ([ก-ฮ])([ก-ฮ]?)/g, '$1AE$2');
-      res = res.replace(/เ([ก-ฮ])([ก-ฮ]?)/g, '$1E$2');
-      res = res.replace(/ไ([ก-ฮ])/g, '$1AI');
-      res = res.replace(/ใ([ก-ฮ])/g, '$1AI');
-      res = res.replace(/ำ/g, 'AM');
-      res = res.replace(/([ก-ฮ])ั([ก-ฮ])/g, '$1U$2');
-      res = res.replace(/([ก-ฮ])็([ก-ฮ])/g, '$1O$2');
-      res = res.replace(/([ก-ฮ])อ([ก-ฮ])/g, '$1OR$2');
-      res = res.replace(/า/g, 'A');
-      res = res.replace(/ิ/g, 'I');
-      res = res.replace(/ี/g, 'EE');
-      res = res.replace(/ึ/g, 'EU');
-      res = res.replace(/ื/g, 'EU');
-      res = res.replace(/ุ/g, 'U');
-      res = res.replace(/ู/g, 'OO');
-
-      const consonants = {
-        'ก': 'K', 'ข': 'KH', 'ฃ': 'KH', 'ค': 'KH', 'ฅ': 'KH', 'ฆ': 'KH',
-        'ง': 'NG', 'จ': 'J', 'ฉ': 'CH', 'ช': 'CH', 'ซ': 'S', 'ฌ': 'CH',
-        'ญ': 'Y', 'ด': 'D', 'ต': 'T', 'ถ': 'TH', 'ท': 'TH', 'ธ': 'TH',
-        'น': 'N', 'บ': 'B', 'ป': 'P', 'ผ': 'PH', 'ฝ': 'F', 'พ': 'PH',
-        'ฟ': 'F', 'ภ': 'PH', 'ม': 'M', 'ย': 'Y', 'ร': 'R', 'ล': 'L',
-        'ว': 'W', 'ศ': 'S', 'ษ': 'S', 'ส': 'S', 'ห': 'H', 'ฬ': 'L',
-        'อ': 'A', 'ฮ': 'H'
-      };
-
-      let out = '';
-      for (let i = 0; i < res.length; i++) {
-        const ch = res[i];
-        if (consonants[ch] !== undefined) {
-          out += consonants[ch];
-        } else if (/[A-Z0-9]/i.test(ch)) {
-          out += ch.toUpperCase();
-        }
-      }
-
-      out = out.replace(/[^A-Z0-9]/g, '');
-      return out || 'SARAWAT';
-    }
+    // COMMON_NICKNAMES & romanizeThaiNickname loaded from /assets/js/sarawat-utils.js
 
     let cardStudioConfig = null;
 
@@ -3697,21 +3422,18 @@
       }
     }
 
-    // 10. Supabase Realtime Listener
-    async function initRealtime() {
+    // 10. Real-time Server-Sent Events Listener (/api/events)
+    let realtimeEventSource = null;
+    function initRealtime() {
       try {
-        const envRes = await fetch('/api/config/supabase-env').then(r => r.json()).catch(() => null);
-        if (envRes && envRes.configured && window.supabase && envRes.supabaseUrl && envRes.supabaseAnonKey) {
-          supabaseRealtime = window.supabase.createClient(envRes.supabaseUrl, envRes.supabaseAnonKey);
-          supabaseRealtime
-            .channel('sarawat-portal-changes')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => fetchData(false))
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'cases' }, () => fetchData(false))
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, () => fetchData(false))
-            .subscribe();
-        }
+        if (realtimeEventSource || typeof EventSource === 'undefined') return;
+        realtimeEventSource = new EventSource('/api/events');
+        const refreshDashboard = () => fetchData(false);
+        ['members', 'cases', 'leaves', 'attendance', 'lost-found', 'academic-period'].forEach(ev => {
+          realtimeEventSource.addEventListener(ev, refreshDashboard);
+        });
       } catch (e) {
-        console.warn('Realtime sync setup failed:', e);
+        console.warn('Realtime SSE setup failed:', e);
       }
     }
 
@@ -3780,7 +3502,7 @@
       }
 
       text += `────────────────────\n`;
-      text += `🔗 ตรวจสอบข้อมูลสด: https://sarawat-pranarai-web.onrender.com`;
+      text += `🔗 ตรวจสอบข้อมูลสด: ${window.location.origin || 'https://sarawat-promax.onrender.com'}`;
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => {
@@ -4502,7 +4224,11 @@
 
         const data = await res.json();
         if (data.success) {
-          alert('🚀 ส่งสัญญาณคำสั่งการเข้า Discord สำเร็จเรียบร้อยแล้ว!');
+          if (window.SarawatUI?.toast) {
+            window.SarawatUI.toast('🚀 ส่งสัญญาณคำสั่งการเข้า Discord สำเร็จแล้ว! <a href="discord://discord.com/channels/1567547042207895664" class="underline font-bold ml-1">เปิด Discord ↗</a>', 'success', 5500);
+          } else {
+            alert('🚀 ส่งสัญญาณคำสั่งการเข้า Discord สำเร็จเรียบร้อยแล้ว!');
+          }
           const inputEl = document.getElementById('dispatch-raw-input');
           if (inputEl) inputEl.value = '';
           switchDispatchModalTab('history');
@@ -4581,6 +4307,5 @@ ${item.final_text || item.original_text || '-'}
       });
     }
   </script>
-  <script src="/assets/nav-auth.js"></script>
 </body>
 </html>

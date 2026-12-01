@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="/assets/css/global-theme.css">
 
   <!-- Universal Global Layout & Shared Component Controller -->
+  <script src="/assets/js/sarawat-utils.js"></script>
   <script src="/assets/js/global-layout.js" defer></script>
 </head>
 <body class="bg-black text-slate-100 min-h-screen flex flex-col font-sans antialiased">
@@ -63,6 +64,9 @@
 
             <!-- Action buttons -->
             <div class="mt-4 flex flex-wrap gap-2">
+              <button type="button" onclick="returnToCaseDiscord()" class="inline-flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg transition shadow">
+                <span>💬</span> กลับสู่ห้องคดี Discord
+              </button>
               <a href="/" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg transition shadow">
                 <span>🛡️</span> ดูในสารบบคดีหน้าหลัก
               </a>
@@ -209,11 +213,23 @@
   <script>
     let activeTab = 'file';
     let selectedFile = null;
+    const bodycamUrlParams = new URLSearchParams(window.location.search);
+    const bodycamAuthToken = bodycamUrlParams.get('auth') || bodycamUrlParams.get('token') || '';
+    const bodycamChannelId = bodycamUrlParams.get('channelId') || '';
+
+    function returnToCaseDiscord() {
+      if (window.SarawatUtils?.returnToDiscord) {
+        window.SarawatUtils.returnToDiscord(bodycamChannelId || '');
+      } else {
+        window.location.href = bodycamChannelId
+          ? `discord://discord.com/channels/1567547042207895664/${bodycamChannelId}`
+          : 'discord://discord.com/channels/@me';
+      }
+    }
 
     // Read query parameter caseId
     window.addEventListener('DOMContentLoaded', () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const caseIdParam = urlParams.get('caseId') || urlParams.get('case');
+      const caseIdParam = bodycamUrlParams.get('caseId') || bodycamUrlParams.get('case');
       if (caseIdParam) {
         document.getElementById('caseId').value = caseIdParam.toUpperCase();
       }
@@ -285,7 +301,7 @@
         return;
       }
 
-      let payload = { notes };
+      let payload = { notes, auth: bodycamAuthToken || undefined };
 
       if (activeTab === 'file') {
         if (!selectedFile) {
@@ -431,6 +447,5 @@
       });
     }
   </script>
-  <script src="/assets/nav-auth.js"></script>
 </body>
 </html>

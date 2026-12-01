@@ -11,8 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 
-  <!-- QRCode.js Library -->
+  <!-- QRCode.js & Shared Utilities -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/assets/js/sarawat-utils.js"></script>
 
   <style>
     /* ========================================================== */
@@ -722,42 +723,7 @@
     /**
      * 🔢 ดึงข้อมูลสำหรับจัดเรียงสารวัตรตาม ระดับชั้น (ม.4 -> ม.5 -> ม.6) -> ห้อง (1 -> เรื่อยๆ) -> เลขที่ (1 -> เรื่อยๆ)
      */
-    function getMemberSortKey(member) {
-      if (!member) return { grade: 99, room: 99, studentNo: 999 };
-      const rawGc = String(member.grade_class || member.class_room || '').trim();
-      const gcMatch = rawGc.match(/(?:ม\.?\s*)?(\d+)\s*[/.-]\s*(\d+)/i);
-      const grade = gcMatch ? parseInt(gcMatch[1], 10) : 99;
-      const room = gcMatch ? parseInt(gcMatch[2], 10) : 99;
-
-      let studentNo = 999;
-      if (member.student_no !== null && member.student_no !== undefined && member.student_no !== '') {
-        const parsedNo = parseInt(String(member.student_no).replace(/\D/g, ''), 10);
-        if (!isNaN(parsedNo)) studentNo = parsedNo;
-      }
-      if (studentNo === 999) {
-        const noMatch = rawGc.match(/\((\d+)\)/);
-        if (noMatch) studentNo = parseInt(noMatch[1], 10);
-      }
-      return { grade, room, studentNo };
-    }
-
-    /**
-     * 📋 จัดเรียงรายชื่อสารวัตรในตารางเช็คชื่อให้เป็นระเบียบสวยงาม:
-     * 1. ระดับชั้น (ม.4 -> ม.5 -> ม.6)
-     * 2. ห้อง (1, 2, 3...)
-     * 3. เลขที่ (1, 2, 3...)
-     */
-    function sortMembersByGradeRoomNumber(members) {
-      if (!Array.isArray(members)) return [];
-      return [...members].sort((a, b) => {
-        const keyA = getMemberSortKey(a);
-        const keyB = getMemberSortKey(b);
-        if (keyA.grade !== keyB.grade) return keyA.grade - keyB.grade;
-        if (keyA.room !== keyB.room) return keyA.room - keyB.room;
-        if (keyA.studentNo !== keyB.studentNo) return keyA.studentNo - keyB.studentNo;
-        return String(a.duty_id || '').localeCompare(String(b.duty_id || ''));
-      });
-    }
+    // getMemberSortKey & sortMembersByGradeRoomNumber provided by /assets/js/sarawat-utils.js
 
     function renderQuarterSheet() {
       const shiftData = SHIFT_INFO[currentShift] || SHIFT_INFO['M'];
@@ -796,9 +762,9 @@
       document.getElementById('lead-deputy-name').textContent = deputy ? `[${deputy.duty_id}] ${deputy.nickname} (${deputy.name})` : 'ยังไม่ได้แต่งตั้ง';
 
       // 3. Render Session QR Code (Links directly to Mobile AI Scanner)
-      const origin = window.location.protocol.startsWith('http') 
-        ? window.location.origin 
-        : 'https://sarawat-pranarai-web.onrender.com';
+      const origin = window.location.protocol.startsWith('http')
+        ? window.location.origin
+        : 'https://sarawat-promax.onrender.com';
       const qrPayload = `${origin}/attendance-scan?shift=${currentShift}`;
       
       const qrContainer = document.getElementById('session-qrcode');
@@ -948,6 +914,5 @@
 
     window.addEventListener('DOMContentLoaded', initPage);
   </script>
-  <script src="/assets/nav-auth.js"></script>
 </body>
 </html>

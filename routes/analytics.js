@@ -1,0 +1,515 @@
+const {
+  canonicalDutyDay,
+  baseDutyDay
+} = require('../lib/shared_core');
+
+function registerAnalyticsRoutes(app, { supabase, auth, getAttendanceData, getCasesCache }) {
+  const { canManageShiftLeadership } = auth;
+
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'sarawat-pranarai-web',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString()
+  });
+});
+
+// -------------------------------------------------------------
+// 2. API: สรุปสถิติภาพรวม (KPI Metrics)
+// -------------------------------------------------------------
+app.get('/api/stats', async (req, res) => {
+  try {
+    const { count: totalMembers } = await supabase.from('members').select('*', { count: 'exact', head: true });
+    const { count: activeMembers } = await supabase.from('members').select('*', { count: 'exact', head: true }).eq('status', 'ACTIVE');
+    const { count: pendingMembers } = await supabase.from('members').select('*', { count: 'exact', head: true }).eq('status', 'PENDING_APPROVAL');
+
+    const { count: totalCases } = await supabase.from('cases').select('*', { count: 'exact', head: true });
+    const { count: pendingCases } = await supabase.from('cases').select('*', { count: 'exact', head: true }).eq('status', 'PENDING');
+    const { count: resolvedCases } = await supabase.from('cases').select('*', { count: 'exact', head: true }).eq('status', 'RESOLVED');
+
+    // สถิติกำลังพลแยกตามผลัดเวร
+    const { data: shiftData } = await supabase.from('members').select('duty_day').eq('status', 'ACTIVE');
+    const shiftCounts = {
+      M: 0, MS: 0,
+      T: 0, TS: 0,
+      W: 0, WS: 0,
+      Th: 0, ThS: 0,
+      F: 0, FS: 0,
+      S: 0
+    };
+
+    (shiftData || []).forEach(row => {
+      const code = canonicalDutyDay(row.duty_day);
+      if (shiftCounts[code] !== undefined) {
+        shiftCounts[code]++;
+      } else {
+        shiftCounts[code] = (shiftCounts[code] || 0) + 1;
+      }
+    });
+
+    // สถิติการขอลาเวร (Leave Requests) จากฐานข้อมูล Supabase
+    let totalLeaves = 0;
+    let pendingLeaves = 0;
+    let todayLeavesCount = 0;
+    const leaveTypes = {
+      sick: 0,        // ลาป่วย
+      personal: 0,    // ลากิจ
+      activity: 0,    // กิจกรรมโรงเรียน/แข่งขัน
+      other: 0        // อื่นๆ
+    };
+
+    // สถิติแนวโน้มย้อนหลัง 7 วัน
+    const weeklyTrend = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(d.getDate() - i);
+      const iso = d.toISOString().slice(0, 10);
+      const dayNames = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+      weeklyTrend.push({
+        date: iso,
+        dayLabel: dayNames[d.getDay()],
+        count: 0
+      });
+    }
+
+    try {
+      const { count: cLeaves } = await supabase.from('leave_requests').select('*', { count: 'exact', head: true });
+      totalLeaves = cLeaves || 0;
+
+      const { count: pLeaves } = await supabase.from('leave_requests').select('*', { count: 'exact', head: true }).eq('status', 'PENDING');
+      pendingLeaves = pLeaves || 0;
+
+      const { data: allLeaves } = await supabase.from('leave_requests')
+        .select('leave_date, leave_type, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      const today = new Date();
+      const todayISO = today.toISOString().slice(0, 10);
+      const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+      const todayThaiPattern = `${today.getDate()} ${thaiMonths[today.getMonth()]}`;
+
+      (allLeaves || []).forEach(l => {
+        // นับยอดลาวันนี้
+        if ((l.leave_date && l.leave_date.includes(todayThaiPattern)) ||
+            (l.created_at && l.created_at.startsWith(todayISO))) {
+          todayLeavesCount++;
+        }
+
+        // จัดหมวดหมู่ประเภทการลา
+        const t = (l.leave_type || '').toLowerCase();
+        if (t.includes('ป่วย') || t.includes('sick')) {
+          leaveTypes.sick++;
+        } else if (t.includes('กิจ') || t.includes('personal')) {
+          leaveTypes.personal++;
+        } else if (t.includes('กิจกรรม') || t.includes('แข่ง') || t.includes('activity')) {
+          leaveTypes.activity++;
+        } else {
+          leaveTypes.other++;
+        }
+
+        // จับคู่ลงในแนวโน้ม 7 วัน
+        if (l.created_at) {
+          const itemDate = l.created_at.slice(0, 10);
+          const trendItem = weeklyTrend.find(w => w.date === itemDate);
+          if (trendItem) trendItem.count++;
+        }
+      });
+    } catch (e) {
+      console.warn('[WEB] Cannot query leave_requests:', e.message);
+    }
+
+    res.json({
+      success: true,
+      members: {
+        total: totalMembers || 0,
+        active: activeMembers || 0,
+        pending: pendingMembers || 0
+      },
+      cases: {
+        total: totalCases || 0,
+        pending: pendingCases || 0,
+        investigating: (totalCases || 0) - (pendingCases || 0) - (resolvedCases || 0),
+        resolved: resolvedCases || 0
+      },
+      leaves: {
+        total: totalLeaves,
+        today: todayLeavesCount,
+        pending: pendingLeaves,
+        types: leaveTypes,
+        trend: weeklyTrend
+      },
+      shifts: shiftCounts
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/analytics/overview', async (req, res) => {
+  try {
+    const { startDate, endDate, preset = 'all' } = req.query;
+
+    // 1. Fetch Members (เฉพาะสมาชิกสถานะ ACTIVE ที่ได้รับการอนุมัติแล้วเท่านั้น)
+    let members = [];
+    try {
+      const { data: mData, error: mErr } = await supabase
+        .from('members')
+        .select('*')
+        .eq('status', 'ACTIVE')
+        .order('duty_id', { ascending: true });
+      if (!mErr && Array.isArray(mData) && mData.length > 0) {
+        // กรองตัดชื่อ-นามสกุลซ้ำซ้อน (Deduplication)
+        const seenNames = new Set();
+        members = mData.filter(m => {
+          const key = `${(m.first_name || '').trim()} ${(m.last_name || '').trim()}`;
+          if (seenNames.has(key)) return false;
+          seenNames.add(key);
+          return true;
+        });
+      }
+    } catch (e) {}
+
+    if (members.length === 0) {
+      members = Object.entries(ATTENDANCE_FALLBACK_ROSTERS).flatMap(([shift, list]) => 
+        list.map((m, idx) => ({
+          ...m,
+          duty_day: shift,
+          is_head: idx === 0,
+          is_deputy: idx === 1
+        }))
+      );
+    }
+
+    // 2. Fetch Attendance Records
+    let attendance = [];
+    try {
+      let q = supabase.from('attendance_records').select('*');
+      if (startDate) q = q.gte('duty_date', startDate);
+      if (endDate) q = q.lte('duty_date', endDate);
+      const { data: aData, error: aErr } = await q;
+      if (!aErr && Array.isArray(aData)) attendance = aData;
+    } catch (e) {}
+
+    const localDb = getAttendanceData();
+    if (attendance.length === 0 && localDb.records && localDb.records.length > 0) {
+      attendance = localDb.records.filter(r => {
+        if (startDate && r.duty_date < startDate) return false;
+        if (endDate && r.duty_date > endDate) return false;
+        return true;
+      });
+    }
+
+    // 3. Fetch Leave Requests
+    let leaves = [];
+    try {
+      const { data: allLeaves, error: lErr } = await supabase
+        .from('leave_requests')
+        .select('*, members(duty_id, first_name, last_name, nickname, duty_day, grade_class)')
+        .order('created_at', { ascending: false });
+
+      if (!lErr && Array.isArray(allLeaves)) {
+        leaves = allLeaves.filter(l => {
+          const dt = l.created_at ? l.created_at.slice(0, 10) : null;
+          if (startDate && dt && dt < startDate) return false;
+          if (endDate && dt && dt > endDate) return false;
+          return true;
+        });
+      }
+    } catch (e) {
+      console.warn('[ANALYTICS] Leave requests query warning:', e.message);
+    }
+
+    // 4. Fetch Cases
+    let cases = [];
+    try {
+      let cq = supabase.from('cases').select('*').order('incident_date_time', { ascending: false });
+      if (startDate) cq = cq.gte('incident_date_time', `${startDate}T00:00:00.000Z`);
+      if (endDate) cq = cq.lte('incident_date_time', `${endDate}T23:59:59.999Z`);
+      const { data: cData, error: cErr } = await cq;
+      if (cErr) {
+        console.warn('[ANALYTICS] Cases query warning:', cErr.message);
+        const { data: fbData } = await supabase.from('cases').select('*').order('created_at', { ascending: false });
+        if (Array.isArray(fbData)) cases = fbData;
+      } else if (Array.isArray(cData)) {
+        cases = cData;
+      }
+    } catch (e) {
+      console.warn('[ANALYTICS] Cases error:', e.message);
+    }
+
+    // Fallback: ดึงจาก Cases Cache หากยังไม่มีข้อมูลจาก Supabase
+    if (cases.length === 0) {
+      const cachedCases = getCasesCache();
+      cases = cachedCases.filter(c => {
+        const dt = c.incident_date_time || c.created_at;
+        if (startDate && dt && dt < `${startDate}T00:00:00.000Z`) return false;
+        if (endDate && dt && dt > `${endDate}T23:59:59.999Z`) return false;
+        return true;
+      });
+    }
+
+    // 5. Fetch Lost & Found Items
+    let lostItems = [];
+    try {
+      let iq = supabase.from('lost_items').select('*').order('created_at', { ascending: false });
+      if (startDate) iq = iq.gte('created_at', startDate);
+      if (endDate) iq = iq.lte('created_at', endDate + 'T23:59:59.999Z');
+      const { data: iData, error: iErr } = await iq;
+      if (!iErr && Array.isArray(iData)) lostItems = iData;
+    } catch (e) {}
+
+    // 6. Aggregate Member Metrics
+    const memberMap = {};
+    members.forEach(m => {
+      memberMap[m.duty_id] = {
+        duty_id: m.duty_id,
+        name: `${m.first_name || ''} ${m.last_name || ''}`.trim() || m.duty_id,
+        nickname: m.nickname || '',
+        class_room: m.grade_class || m.room || '',
+        duty_day: m.duty_day || 'M',
+        is_head: !!m.is_head,
+        is_deputy: !!m.is_deputy,
+        photo_url: m.photo_url || '',
+        present_count: 0,
+        late_count: 0,
+        leave_count: 0,
+        absent_count: 0,
+        total_attendance: 0,
+        leave_types: {}
+      };
+    });
+
+    attendance.forEach(rec => {
+      // 🛡️ บันทึกเฉพาะสารวัตรที่มีตัวตนจริงในฐานข้อมูล members เท่านั้น ป้องกัน duty_id ผีแปลกปลอมโผล่บน Leaderboard
+      if (!memberMap[rec.duty_id]) {
+        return;
+      }
+      const st = rec.status;
+      memberMap[rec.duty_id].total_attendance++;
+      if (st === 'PRESENT') memberMap[rec.duty_id].present_count++;
+      else if (st === 'LATE') memberMap[rec.duty_id].late_count++;
+      else if (st === 'LEAVE') memberMap[rec.duty_id].leave_count++;
+      else if (st === 'ABSENT') memberMap[rec.duty_id].absent_count++;
+    });
+
+    leaves.forEach(l => {
+      const dutyId = (l.members && l.members.duty_id) ? l.members.duty_id : l.duty_id;
+      if (dutyId && memberMap[dutyId]) {
+        const lType = l.leave_type || 'ขอลา';
+        memberMap[dutyId].leave_types[lType] = (memberMap[dutyId].leave_types[lType] || 0) + 1;
+        if (attendance.length === 0) {
+          memberMap[dutyId].leave_count++;
+          memberMap[dutyId].total_attendance++;
+        }
+      }
+    });
+
+    let totalAttendance = attendance.length;
+    let totalPresent = attendance.filter(r => r.status === 'PRESENT').length;
+    let totalLate = attendance.filter(r => r.status === 'LATE').length;
+    let totalLeave = attendance.filter(r => r.status === 'LEAVE').length || leaves.length;
+    let totalAbsent = attendance.filter(r => r.status === 'ABSENT').length;
+
+    if (totalAttendance === 0) {
+      Object.values(memberMap).forEach(m => {
+        totalPresent += m.present_count;
+        totalLate += m.late_count;
+        totalLeave += m.leave_count;
+        totalAbsent += m.absent_count;
+      });
+      totalAttendance = totalPresent + totalLate + totalLeave + totalAbsent;
+    }
+
+    const readinessRate = totalAttendance > 0 
+      ? Math.round(((totalPresent + totalLeave) / totalAttendance) * 100) 
+      : 100;
+
+    const shiftStats = {
+      M: { present: 0, late: 0, leave: 0, absent: 0 },
+      T: { present: 0, late: 0, leave: 0, absent: 0 },
+      W: { present: 0, late: 0, leave: 0, absent: 0 },
+      Th: { present: 0, late: 0, leave: 0, absent: 0 },
+      F: { present: 0, late: 0, leave: 0, absent: 0 }
+    };
+    attendance.forEach(r => {
+      const sh = canonicalDutyDay(r.shift_code || (memberMap[r.duty_id] ? memberMap[r.duty_id].duty_day : 'M'));
+      if (shiftStats[sh]) {
+        if (r.status === 'PRESENT') shiftStats[sh].present++;
+        else if (r.status === 'LATE') shiftStats[sh].late++;
+        else if (r.status === 'LEAVE') shiftStats[sh].leave++;
+        else if (r.status === 'ABSENT') shiftStats[sh].absent++;
+      }
+    });
+
+    const leaveTypes = { 'ลาป่วย': 0, 'ลากิจ': 0, 'ลากิจกรรม': 0, 'อื่นๆ': 0 };
+    leaves.forEach(l => {
+      const t = l.leave_type || '';
+      if (t.includes('ป่วย')) leaveTypes['ลาป่วย']++;
+      else if (t.includes('กิจ') && !t.includes('กรรม')) leaveTypes['ลากิจ']++;
+      else if (t.includes('กรรม') || t.includes('แข่ง')) leaveTypes['ลากิจกรรม']++;
+      else leaveTypes['อื่นๆ']++;
+    });
+
+    // 🛡️ ตรวจสอบความสอดคล้องกับสถิติ attendance:
+    // หากมียอดรวมการลาในรอบเวรมากกว่าจำนวนใบลาในระบบ ให้กระจายส่วนต่างเข้า 'อื่นๆ'
+    const totalCountedLeaves = Object.values(leaveTypes).reduce((a, b) => a + b, 0);
+    const attLeaveCount = attendance.filter(r => r.status === 'LEAVE').length;
+    if (attLeaveCount > totalCountedLeaves) {
+      leaveTypes['อื่นๆ'] += (attLeaveCount - totalCountedLeaves);
+    }
+
+    const leaderboard = Object.values(memberMap)
+      .map(m => {
+        const topType = Object.entries(m.leave_types).sort((a,b) => b[1]-a[1])[0];
+        return {
+          ...m,
+          total_penalties: m.leave_count + m.late_count + m.absent_count,
+          frequent_leave_type: topType ? topType[0] : (m.leave_count > 0 ? 'ลากิจ/ป่วย' : '-')
+        };
+      })
+      .sort((a, b) => {
+        if (b.leave_count !== a.leave_count) return b.leave_count - a.leave_count;
+        if (b.absent_count !== a.absent_count) return b.absent_count - a.absent_count;
+        return b.late_count - a.late_count;
+      });
+
+    let leadershipAssignments = [];
+    try {
+      const { data: leadership } = await supabase
+        .from('shift_leadership')
+        .select('shift_code, position, member_id');
+      if (Array.isArray(leadership)) leadershipAssignments = leadership;
+    } catch (e) {}
+
+    const SHIFT_TITLES = {
+      M: { name: 'เวรวันจันทร์', color: 'amber', dutyDesc: 'ควบคุมแถวเข้าแถวเคารพธงชาติ & จุดประตู 1' },
+      T: { name: 'เวรวันอังคาร', color: 'pink', dutyDesc: 'ตรวจเครื่องแต่งกายและทรงผม & โรงอาหาร' },
+      W: { name: 'เวรวันพุธ', color: 'emerald', dutyDesc: 'ตรวจบัตรนักเรียน & ดูแลความเรียบร้อยรอบอาคาร' },
+      Th: { name: 'เวรวันพฤหัสบดี', color: 'orange', dutyDesc: 'สายตรวจอาคารเรียน & เฝ้าระวังจุดอับ' },
+      F: { name: 'เวรวันศุกร์', color: 'cyan', dutyDesc: 'ตรวจสัมภาระ & ดูแลความเรียบร้อยช่วงเลิกเรียน' },
+      S: { name: 'เวรพิเศษ', color: 'violet', dutyDesc: 'กำลังพลเวรพิเศษที่ปฏิบัติงานร่วมกับผลัดประจำวัน' }
+    };
+
+    const getBaseWeekday = (dutyDay) => {
+      if (!dutyDay) return '';
+      if (['ThS', 'Th'].includes(canonicalDutyDay(dutyDay))) return 'Th';
+      return dutyDay.replace(/S+$/, '');
+    };
+
+    const organization = ['M', 'T', 'W', 'Th', 'F', 'S'].map(shiftKey => {
+      const shiftMembers = members.filter(m => shiftKey === 'S'
+        ? m.duty_day === 'S' || /S$/.test(m.duty_day || '')
+        : getBaseWeekday(m.duty_day) === shiftKey);
+      const headId = leadershipAssignments.find(a => canonicalDutyDay(a.shift_code) === shiftKey && a.position === 'HEAD')?.member_id;
+      const deputyId = leadershipAssignments.find(a => canonicalDutyDay(a.shift_code) === shiftKey && a.position === 'DEPUTY')?.member_id;
+      const head = headId ? shiftMembers.find(m => m.id === headId) || null : null;
+      const deputy = deputyId ? shiftMembers.find(m => m.id === deputyId && m.id !== head?.id) || null : null;
+      const officers = shiftMembers.filter(m => 
+        (!head || m.id !== head.id) && (!deputy || m.id !== deputy.id)
+      );
+
+      return {
+        shift_code: shiftKey,
+        shift_name: SHIFT_TITLES[shiftKey]?.name || `เวรผลัด ${shiftKey}`,
+        duty_desc: SHIFT_TITLES[shiftKey]?.dutyDesc || 'ปฏิบัติหน้าที่สารวัตรนักเรียน',
+        color: SHIFT_TITLES[shiftKey]?.color || 'amber',
+        total_members: shiftMembers.length,
+        eligible_members: shiftMembers.map(m => ({
+          id: m.id,
+          duty_id: m.duty_id || '-',
+          nickname: m.nickname || '',
+          name: `${m.first_name || ''} ${m.last_name || ''}`.trim(),
+          class_room: m.grade_class || m.room || ''
+        })),
+        head: head ? {
+          id: head.id,
+          duty_id: head.duty_id || '-',
+          name: `${head.first_name || ''} ${head.last_name || ''}`.trim(),
+          nickname: head.nickname || '',
+          class_room: head.grade_class || head.room || '',
+          phone: head.phone_number || head.phone || '',
+          role: 'หัวหน้าผลัดเวร 👑',
+          photo_url: head.profile_image_url || head.photo_url || ''
+        } : null,
+        deputy: deputy ? {
+          id: deputy.id,
+          duty_id: deputy.duty_id || '-',
+          name: `${deputy.first_name || ''} ${deputy.last_name || ''}`.trim(),
+          nickname: deputy.nickname || '',
+          class_room: deputy.grade_class || deputy.room || '',
+          phone: deputy.phone_number || deputy.phone || '',
+          role: 'รองหัวหน้าผลัดเวร 🥈',
+          photo_url: deputy.profile_image_url || deputy.photo_url || ''
+        } : null,
+        officers: officers.map(o => ({
+          duty_id: o.duty_id || '-',
+          name: `${o.first_name || ''} ${o.last_name || ''}`.trim(),
+          nickname: o.nickname || '',
+          class_room: o.grade_class || o.room || '',
+          phone: o.phone_number || o.phone || '',
+          role: 'สารวัตรประจำจุด',
+          photo_url: o.profile_image_url || o.photo_url || ''
+        }))
+      };
+    });
+
+    res.json({
+      success: true,
+      query: { startDate: startDate || null, endDate: endDate || null, preset },
+      data: {
+        summary: {
+          totalAttendance,
+          totalPresent,
+          totalLate,
+          totalLeave,
+          totalAbsent,
+          readinessRate,
+          totalMembers: members.length
+        },
+        shiftStats,
+        leaveTypes,
+        leaderboard,
+        cases: {
+          total: cases.length,
+          pending: cases.filter(c => c.status !== 'RESOLVED').length,
+          investigating: cases.filter(c => c.status === 'INVESTIGATING' || c.status === 'IN_PROGRESS').length,
+          resolved: cases.filter(c => c.status === 'RESOLVED').length,
+          recent: cases.slice(0, 10).map(c => ({
+            id: c.case_id || c.id,
+            case_id: c.case_id,
+            title: c.category || c.title || (c.description ? c.description.split('\n')[0] : '') || c.case_id || 'เหตุการณ์ทั่วไป',
+            category: c.category || 'ทั่วไป',
+            description: c.description || '',
+            location: c.location || 'ในโรงเรียน',
+            incident_date: c.incident_date_time ? c.incident_date_time.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : ''),
+            incident_date_time: c.incident_date_time || c.created_at,
+            status: c.status || 'PENDING',
+            evidence_count: Array.isArray(c.evidence_urls) ? c.evidence_urls.length : (c.evidence_url ? 1 : 0),
+            evidence_urls: Array.isArray(c.evidence_urls) ? c.evidence_urls : (c.evidence_url ? [c.evidence_url] : []),
+            reporter_name: c.reporter_name || '',
+            reporter_grade: c.reporter_grade || '',
+            contact_info: c.contact_info || '',
+            officer_name: c.officer_name || ''
+          }))
+        },
+        lostFound: {
+          total: lostItems.length,
+          waiting: lostItems.filter(i => i.status === 'WAITING_OWNER').length,
+          claimed: lostItems.filter(i => i.status === 'CLAIMED').length,
+          recent: lostItems.slice(0, 10)
+        },
+        organization,
+        canManageLeadership: canManageShiftLeadership(req.user)
+      }
+    });
+  } catch (err) {
+    console.error('Analytics API error:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+}
+
+module.exports = { registerAnalyticsRoutes };

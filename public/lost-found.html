@@ -22,6 +22,37 @@
   <script src="/assets/js/global-layout.js" defer></script>
 
   <style>
+    /* Isolated Lost & Found Deep Navy Glassmorphism */
+    .lost-found-glass .bg-midnight-900 {
+      background-color: rgba(9, 22, 46, 0.72) !important;
+      backdrop-filter: blur(14px) !important;
+      -webkit-backdrop-filter: blur(14px) !important;
+      border-color: rgba(56, 189, 248, 0.18) !important;
+    }
+    .lost-found-glass .bg-midnight-950 {
+      background-color: rgba(5, 12, 27, 0.85) !important;
+      border-color: rgba(56, 189, 248, 0.16) !important;
+    }
+    .lost-found-glass .bg-midnight-850 {
+      background-color: rgba(14, 31, 63, 0.75) !important;
+      backdrop-filter: blur(8px) !important;
+      border-color: rgba(56, 189, 248, 0.2) !important;
+    }
+    .lost-found-glass .bg-midnight-800 {
+      background-color: rgba(20, 42, 83, 0.8) !important;
+    }
+    .lost-found-glass #items-grid > div {
+      background: rgba(9, 22, 46, 0.75) !important;
+      backdrop-filter: blur(12px) !important;
+      -webkit-backdrop-filter: blur(12px) !important;
+      border-color: rgba(56, 189, 248, 0.18) !important;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+    .lost-found-glass #items-grid > div:hover {
+      border-color: rgba(56, 189, 248, 0.45) !important;
+      box-shadow: 0 12px 32px -8px rgba(6, 182, 212, 0.22), 0 0 18px -4px rgba(56, 189, 248, 0.18) !important;
+      transform: translateY(-2px);
+    }
     @media print {
       body * { visibility: hidden; }
       #printable-tag-area, #printable-tag-area * { visibility: visible; }
@@ -29,7 +60,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-tactical-navy-gradient text-slate-100 flex flex-col antialiased selection:bg-cyan-500 selection:text-black">
+<body class="lost-found-glass min-h-screen bg-[#020611] text-slate-100 flex flex-col antialiased selection:bg-cyan-500 selection:text-black">
 
   <!-- 🛡️ TACTICAL GLOBAL HUD HEADER (MOUNTED AUTOMATICALLY VIA GLOBAL-LAYOUT.JS) -->
   <header id="sarawat-global-header"></header>
@@ -135,11 +166,10 @@
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
-          <a href="https://forms.google.com" target="_blank" id="btn-open-google-form" class="px-3 py-1.5 rounded-lg bg-amber-600/20 border border-amber-500/40 hover:bg-amber-600/30 text-amber-300 hover:text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm">
-            <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-            <span>📝 แจ้งของตัวเองหาย (Google Form)</span>
-          </a>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="openNewClaimModal()" id="btn-open-new-claim" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm">
+            <span>📝 แจ้งของหายในระบบ</span>
+          </button>
           <button onclick="loadClaims()" class="px-3 py-1.5 rounded-lg bg-midnight-850 border border-midnight-700 hover:bg-midnight-800 text-slate-300 hover:text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
             <span>รีเฟรชคำร้อง</span>
@@ -836,6 +866,60 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
         ปิดหน้าต่าง
       </button>
     </div>
+  </dialog>
+
+  <!-- MODAL 7: IN-APP LOST CLAIM SUBMISSION DIALOG -->
+  <dialog id="modal-new-claim" class="p-0 rounded-2xl bg-midnight-950 border border-midnight-700 shadow-2xl backdrop:bg-black/85 max-w-lg w-full text-slate-200">
+    <div class="p-4 border-b border-midnight-800 flex items-center justify-between">
+      <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+        <span>📝 บันทึกคำร้องแจ้งของหาย</span>
+      </h3>
+      <button type="button" onclick="closeNewClaimModal()" class="w-7 h-7 rounded-lg bg-midnight-850 hover:bg-midnight-800 border border-midnight-700 text-slate-400 hover:text-white flex items-center justify-center transition-colors">✕</button>
+    </div>
+    <form onsubmit="submitNewClaim(event)" class="p-4 space-y-3 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-slate-400 mb-1">หมวดหมู่สิ่งของ *</label>
+          <input type="text" id="clm-category" required placeholder="เช่น กระเป๋า, ไอที, กุญแจ" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">ชื่อ / รุ่นสิ่งของ *</label>
+          <input type="text" id="clm-item-type" required placeholder="เช่น กระเป๋าสตางค์สีดำ" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="block text-slate-400 mb-1">ลักษณะเด่น / ตำหนิ *</label>
+        <textarea id="clm-characteristics" required rows="2" placeholder="ระบุสี ยี่ห้อ หรือสิ่งที่อยู่ด้านใน..." class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none"></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-slate-400 mb-1">สถานที่คาดว่าทำหาย</label>
+          <input type="text" id="clm-location" placeholder="เช่น โรงอาหาร / อาคาร 4" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">วันที่ทำหาย</label>
+          <input type="date" id="clm-date" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-slate-400 mb-1">ชื่อผู้แจ้ง *</label>
+          <input type="text" id="clm-name" required placeholder="ชื่อ - นามสกุล" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">ชั้น/ห้อง</label>
+          <input type="text" id="clm-class" placeholder="เช่น ม.5/7" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-400 mb-1">เบอร์ติดต่อ *</label>
+          <input type="text" id="clm-contact" required placeholder="เบอร์โทร / Line / IG" class="w-full px-3 py-2 rounded-lg bg-midnight-900 border border-midnight-700 text-white outline-none">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-midnight-800">
+        <button type="button" onclick="closeNewClaimModal()" class="px-3 py-2 rounded-lg bg-midnight-800 hover:bg-midnight-700 text-slate-300">ยกเลิก</button>
+        <button type="submit" id="btn-submit-new-claim" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold">บันทึกคำร้อง</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- ========================================================== -->
@@ -1604,6 +1688,15 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
 
+    function showToast(msg, icon = '✅') {
+      const type = icon === '❌' ? 'error' : (icon === '⏳' || icon === '⚠️' ? 'info' : 'success');
+      if (window.SarawatUI && typeof window.SarawatUI.toast === 'function') {
+        window.SarawatUI.toast(msg, type, `${icon} แจ้งเตือนระบบ`);
+      } else {
+        console.log(`[TOAST] ${icon} ${msg}`);
+      }
+    }
+
     async function handleQuickViewPhotoUpload(e) {
       const file = e?.target?.files?.[0];
       if (!file || !activeQuickViewItem) return;
@@ -2059,6 +2152,51 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
     });
 
     // Initialize on DOM Ready
+    function openNewClaimModal() {
+      const m = document.getElementById('modal-new-claim');
+      const dateEl = document.getElementById('clm-date');
+      if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+      if (m && typeof m.showModal === 'function') m.showModal();
+    }
+    function closeNewClaimModal() {
+      const m = document.getElementById('modal-new-claim');
+      if (m && typeof m.close === 'function') m.close();
+    }
+    async function submitNewClaim(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit-new-claim');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/lost-found/claims', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: document.getElementById('clm-category').value.trim(),
+            item_type: document.getElementById('clm-item-type').value.trim(),
+            characteristics: document.getElementById('clm-characteristics').value.trim(),
+            lost_location: document.getElementById('clm-location').value.trim() || 'ไม่ระบุ',
+            lost_date: document.getElementById('clm-date').value || new Date().toISOString().slice(0, 10),
+            claimant_name: document.getElementById('clm-name').value.trim(),
+            claimant_class: document.getElementById('clm-class').value.trim() || '-',
+            claimant_contact: document.getElementById('clm-contact').value.trim()
+          })
+        });
+        const d = await res.json();
+        if (d.success) {
+          closeNewClaimModal();
+          e.target.reset();
+          await loadClaims();
+          showToast('ส่งคำร้องแจ้งของหายเข้าสู่ระบบเรียบร้อยแล้ว!', '✅');
+        } else {
+          showToast('ส่งคำร้องไม่สำเร็จ: ' + (d.error || ''), '❌');
+        }
+      } catch (err) {
+        showToast('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ', '❌');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       initTheme();
       await loadCategories();
@@ -2067,6 +2205,5 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
       await checkDbStatus();
     });
   </script>
-  <script src="/assets/nav-auth.js"></script>
 </body>
 </html>

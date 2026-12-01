@@ -7,16 +7,54 @@
 (function () {
   'use strict';
 
+  // Global Horizontal Overflow Guard (merged from nav-auth.js)
+  if (!document.getElementById('sarawat-overflow-guard')) {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'sarawat-overflow-guard';
+    styleEl.textContent = 'html, body { overflow-x: hidden !important; max-width: 100vw !important; box-sizing: border-box !important; }';
+    document.head.appendChild(styleEl);
+  }
+
+  function isPublicPortalPage() {
+    const p = window.location.pathname.toLowerCase();
+    return Boolean(
+      document.body?.dataset?.publicHeader === 'true' ||
+      p.startsWith('/verify') ||
+      p.startsWith('/login') ||
+      p.startsWith('/landing') ||
+      p.startsWith('/attendance-checkin') ||
+      p.startsWith('/crop')
+    );
+  }
+
   // Shared navigation items used in the all-screen menu drawer.
   const NAV_ITEMS = [
     { id: 'home', label: 'หน้าหลัก', icon: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', href: '/' },
-    { id: 'dispatch', label: '🚨 ศูนย์สั่งการด่วน & AI', icon: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', href: 'javascript:window.openDispatchModal()', highlight: 'rose' },
+    { id: 'dispatch', label: '🚨 ศูนย์สั่งการด่วน & AI', icon: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', href: '/?openDispatch=1', action: 'dispatch', highlight: 'rose' },
     { id: 'roster', label: 'ทำเนียบสารวัตรทั้งหมด', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', href: '/?tab=roster' },
     { id: 'attendance-scan', label: 'เช็คชื่อ', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', href: '/attendance-scan', highlight: 'emerald' },
     { id: 'analytics', label: 'สถิติ & คลังข้อมูล', icon: '<path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-6"/>', href: '/analytics', highlight: 'cyan' },
     { id: 'card-studio', label: 'ทำบัตร', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M6 16c.6-1.3 1.3-2 2-2s1.4.7 2 2m3-4h5m-5 3h5"/>', href: '/card-studio' },
     { id: 'lost-found', label: 'ของหาย', icon: '<path d="m4 7 8-4 8 4v10l-8 4-8-4z"/><path d="m4 7 8 4 8-4m-8 4v10"/>', href: '/lost-found' }
   ];
+
+  window.openDispatchModalFromNav = function (e) {
+    if (e) e.preventDefault();
+    const goDispatch = () => {
+      if (typeof window.openDispatchModal === 'function') {
+        window.openDispatchModal();
+      } else {
+        window.location.href = '/?openDispatch=1';
+      }
+    };
+    const drawer = document.getElementById('mobile-nav-drawer');
+    if (drawer && drawer.open) {
+      drawer.addEventListener('close', goDispatch, { once: true });
+      window.closeGlobalNav();
+      return;
+    }
+    goDispatch();
+  };
 
   // Detect Current Active Route
   function getActiveNavId() {
@@ -37,9 +75,29 @@
 
   // Create Header HTML
   function renderHeaderHTML() {
+    if (isPublicPortalPage()) {
+      return `
+        <header id="sarawat-global-header" class="sarawat-global-header sticky top-0 z-50 border-b border-tactical-border px-3 sm:px-4 py-2 sm:py-2.5 w-full max-w-full">
+          <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 w-full flex-nowrap">
+            <a href="/landing" class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+              <img src="/assets/logo.png" alt="ตราสารวัตรนักเรียน โรงเรียนพระนารายณ์" class="w-7 h-7 sm:w-8 sm:h-8 object-contain" onerror="this.src='/assets/school_emblem.png'">
+              <div class="leading-tight min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-xs sm:text-sm tracking-wide text-slate-100 uppercase font-tactical truncate">SARAWAT PRANARAI</span>
+                  <span class="hidden sm:inline-flex text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-semibold">VERIFICATION</span>
+                </div>
+                <p class="text-[10px] sm:text-[11px] text-slate-400 hidden md:block truncate">ระบบตรวจสอบบัตรสารวัตรนักเรียน • โรงเรียนพระนารายณ์</p>
+              </div>
+            </a>
+            <a href="/" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 hover:text-white transition">หน้าหลักสารวัตร</a>
+          </div>
+        </header>
+      `;
+    }
+
     const activeId = getActiveNavId();
     const navLinks = NAV_ITEMS.map(item => `
-      <a href="${item.href}" class="global-nav-link${item.id === activeId ? ' is-active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>
+      <a href="${item.href}"${item.action === 'dispatch' ? ' onclick="window.openDispatchModalFromNav(event)"' : ''} class="global-nav-link${item.id === activeId ? ' is-active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>
         <svg class="global-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${item.icon}</svg>
         <span>${item.label}</span>
         <svg class="global-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -233,13 +291,25 @@
     }
   }
 
-  // User Profile Loader via /api/auth/me
+  // User Profile Loader via single /api/auth/me request (merged from nav-auth.js)
   async function loadUserProfile() {
+    const isPublic = isPublicPortalPage();
+    if (isPublic) return;
     try {
       const res = await fetch('/api/auth/me');
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status === 401) {
+          const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+          window.location.href = `/login?redirect=${returnUrl}`;
+        }
+        return;
+      }
       const data = await res.json();
-      if (!data || !data.loggedIn || !data.user) return;
+      if (!data || !data.loggedIn || !data.user) {
+        const returnUrl = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/login?redirect=${returnUrl}`;
+        return;
+      }
 
       const user = data.user;
       window.currentUser = user;
@@ -542,8 +612,8 @@
               <p class="text-slate-400 text-xs mt-1">มอนิเตอร์กำลังพลสารวัตร, คดีเหตุการณ์เร่งด่วน, ตารางเวรปฏิบัติหน้าที่ และสถานะบอท Discord 24 ชั่วโมง</p>
             </div>
             <div class="p-3 rounded-xl bg-tactical-950 border border-tactical-border">
-              <span class="font-bold text-emerald-300">⚡ สแกนเช็คชื่อ (Multi-Shot):</span>
-              <p class="text-slate-400 text-xs mt-1">ใช้กล้องสแกนตรวจใบตารางเช็คชื่อ A4 ดึง QR Anchor อัตโนมัติและส่งข้อมูลขึ้นระบบทันที</p>
+              <span class="font-bold text-emerald-300">⚡ เช็คชื่อประจำเวร (Attendance & Check-in):</span>
+              <p class="text-slate-400 text-xs mt-1">บันทึกสถานะเข้าเวรรายบุคคล เช็คชื่อ Selfie พิกัด GPS หรือสแกนใบตาราง A4 อัตโนมัติ</p>
             </div>
             <div class="p-3 rounded-xl bg-tactical-950 border border-tactical-border">
               <span class="font-bold text-cyan-300">📊 สถิติ & คลังข้อมูล (Analytics):</span>

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>เช็คชื่อเวรสารวัตรนักเรียน • SARAWAT PRANARAI</title>
+  <script src="/assets/js/sarawat-utils.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -481,8 +482,9 @@
         }
       } catch (err) {
         console.error('Submit error:', err);
-        // Fallback smooth success
-        showSuccessAndRedirect();
+        alert('❌ เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดส่งใหม่อีกครั้ง');
+        btn.disabled = false;
+        btn.innerHTML = `<span>✅</span> <span>ยืนยันเช็คชื่อ</span>`;
       }
     }
 
@@ -504,6 +506,9 @@
         if (timeLeft >= 0) counterEl.textContent = timeLeft;
         if (timeLeft <= 0) {
           clearInterval(timer);
+          if (window.SarawatUtils?.returnToDiscord) {
+            window.SarawatUtils.returnToDiscord('', { tryClose: true, fallbackDelayMs: 1200, webFallback: true });
+          }
           window.location.href = 'https://discord.com/channels/@me';
         }
       }, 900);
