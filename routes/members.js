@@ -9,7 +9,17 @@ const {
   getCurrentQuarterAndYear
 } = require('../lib/shared_core');
 
-function registerMemberRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot }) {
+function registerMemberRoutes(app, {
+  supabase,
+  auth,
+  broadcastWebEvent,
+  uploadToGoogleDrive,
+  webRoot,
+  getAttendanceData = () => ({ sessions: [], records: [] }),
+  getCasesCache = () => [],
+  getLostFoundData = () => ({ items: [], claims: [] }),
+  getDispatchLogsFromCache = () => []
+}) {
   const {
     DISCORD_BOT_TOKEN,
     DISCORD_GUILD_ID,
@@ -1504,6 +1514,355 @@ app.post('/api/members/:id/photo', async (req, res) => {
   } catch (err) {
     console.error('[SARAWAT-WEB] Photo upload error:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// -------------------------------------------------------------
+// 📂 แฟ้มประวัติปฏิบัติหน้าที่รายบุคคล (Officer Service Dossier)
+// -------------------------------------------------------------
+app.get('/api/members/:id/dossier', requireAuth, async (req, res) => {
+  try {
+    const rawParam = String(req.params.id || '').trim();
+    if (!rawParam) {
+      return res.status(400).json({ success: false, error: 'กรุณาระบุรหัสสมาชิก' });
+    }
+
+    let member = null;
+    try {
+      const { data: byId } = await supabase
+        .from('members')
+        .select('*')
+        .eq('id', rawParam)
+        .maybeSingle();
+      if (byId) member = byId;
+    } catch (e) {}
+
+    if (!member) {
+      try {
+        const dutyLookup = canonicalDutyId(rawParam);
+        const { data: byDuty } = await supabase
+          .from('members')
+          .select('*')
+          .eq('duty_id', dutyLookup)
+          .maybeSingle();
+        if (byDuty) member = byDuty;
+      } catch (e) {}
+    }
+
+    if (!member) {
+      return res.status(404).json({ success: false, error: 'ไม่พบข้อมูลกำลังพล' });
+    }
+
+    const u = getUserFromReq(req);
+    const isSelf = Boolean(u && (
+      (u.memberId && String(u.memberId) === String(member.id)) ||
+      (u.id && member.discord_id && String(u.id) === String(member.discord_id)) ||
+      (u.dutyId && member.duty_id && String(u.dutyId) === String(member.duty_id))
+    ));
+    const canSeePrivate = isSelf || Boolean(u && (
+      u.isAdmin || u.role === 'ADMIN' ||
+      u.isTeacher || u.role === 'TEACHER' ||
+      u.isCommander || u.isLeader || u.isPresident || u.isVicePresident
+    ));
+
+    const rawPhone = String(member.phone_number || '').trim();
+    const maskedPhone = (!canSeePrivate && rawPhone)
+      ? `${rawPhone.slice(0, 3)}-xxx-xxxx`
+      : rawPhone;
+
+    const normDutyId = member.duty_id ? canonicalDutyId(member.duty_id) : '';
+    const normDutyDay = canonicalDutyDay(member.duty_day);
+    const safeMember = {
+      ...member,
+      phone_number: maskedPhone,
+      duty_day: normDutyDay,
+      duty_id: normDutyId
+    };
+
+    const firstName = String(member.first_name || '').trim();
+    const lastName = String(member.last_name || '').trim();
+    const fullName = `${firstName} ${lastName}`.trim();
+    const matchesOfficerText = (val) => {
+      const s = String(val || '').toLowerCase();
+      if (!s) return false;
+      if (normDutyId && s.includes(normDutyId.toLowerCase())) return true;
+      if (fullName && s.includes(fullName.toLowerCase())) return true;
+      if (firstName.length >= 2 && s.includes(firstName.toLowerCase())) return true;
+      return false;
+    };
+
+    const matchesAttendance = (r) =>
+      String(r.member_id || '') === String(member.id) ||
+      Boolean(normDutyId && r.duty_id && canonicalDutyId(r.duty_id) === normDutyId);
+
+    const [attRows, leaveRows, caseRows, lostRows, dispatchRows] = await Promise.all([
+      (async () => {
+        let rows = [];
+        try {
+          const { data, error } = await supabase
+            .from('attendance_records')
+            .select('*')
+            .order('duty_date', { ascending: false });
+          if (!error && Array.isArray(data)) {
+            rows = data.filter(matchesAttendance);
+          }
+        } catch (e) {}
+        if (rows.length === 0) {
+          try {
+            const localDb = getAttendanceData();
+            rows = (localDb?.records || []).filter(matchesAttendance);
+          } catch (e) {}
+        }
+        return rows.sort((a, b) =>
+          new Date(b.duty_date || b.created_at || 0).getTime() -
+          new Date(a.duty_date || a.created_at || 0).getTime()
+        );
+      })(),
+      (async () => {
+        try {
+          const { data, error } = await supabase
+            .from('leave_requests')
+            .select('*')
+            .eq('member_id', member.id)
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data)) return data;
+        } catch (e) {}
+        return [];
+      })(),
+      (async () => {
+        let all = [];
+        try {
+          const { data, error } = await supabase
+            .from('cases')
+            .select('*')
+            .order('incident_date_time', { ascending: false });
+          if (!error && Array.isArray(data) && data.length > 0) all = data;
+        } catch (e) {}
+        if (all.length === 0) {
+          try { all = getCasesCache() || []; } catch (e) {}
+        }
+        return all.filter((c) =>
+          String(c.assigned_officer_id || '') === String(member.id) ||
+          matchesOfficerText(c.officer_name) ||
+          matchesOfficerText(c.assigned_officer_name)
+        );
+      })(),
+      (async () => {
+        let all = [];
+        try {
+          const { data, error } = await supabase
+            .from('lost_items')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data) && data.length > 0) all = data;
+        } catch (e) {}
+        if (all.length === 0) {
+          try {
+            const lf = getLostFoundData();
+            all = Array.isArray(lf?.items) ? lf.items : [];
+          } catch (e) {}
+        }
+        return all.filter((it) =>
+          (normDutyId && (canonicalDutyId(it.finder_duty_id) === normDutyId || canonicalDutyId(it.officer_duty_id) === normDutyId)) ||
+          matchesOfficerText(it.recorded_by) ||
+          matchesOfficerText(it.handed_over_by) ||
+          matchesOfficerText(it.officer_name) ||
+          matchesOfficerText(it.finder_name)
+        );
+      })(),
+      (async () => {
+        let all = [];
+        try {
+          const { data, error } = await supabase
+            .from('dispatch_logs')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(data) && data.length > 0) all = data;
+        } catch (e) {}
+        if (all.length === 0) {
+          try { all = getDispatchLogsFromCache() || []; } catch (e) {}
+        }
+        return all.filter((d) =>
+          (member.discord_id && String(d.sender_id || '') === String(member.discord_id)) ||
+          matchesOfficerText(d.sender_name) ||
+          (Array.isArray(d.acknowledged_by) && d.acknowledged_by.some((ack) =>
+            String(ack) === String(member.id) ||
+            (member.discord_id && String(ack) === String(member.discord_id)) ||
+            (normDutyId && canonicalDutyId(ack) === normDutyId)
+          ))
+        );
+      })()
+    ]);
+
+    const present = attRows.filter((r) => r.status === 'PRESENT').length;
+    const late = attRows.filter((r) => r.status === 'LATE').length;
+    const attLeave = attRows.filter((r) => r.status === 'LEAVE').length;
+    const absent = attRows.filter((r) => r.status === 'ABSENT').length;
+    const leave = attLeave || leaveRows.length;
+    const totalAttendance = present + late + leave + absent;
+
+    let onTimeRate = 100;
+    if (present + late > 0) {
+      onTimeRate = Math.round((present / (present + late)) * 100);
+    } else if (totalAttendance > 0) {
+      onTimeRate = Math.round((present / totalAttendance) * 100);
+    }
+
+    let streak = 0;
+    for (const r of attRows) {
+      if (r.status === 'PRESENT') streak++;
+      else break;
+    }
+
+    const casesTotal = caseRows.length;
+    const casesResolved = caseRows.filter((c) => c.status === 'RESOLVED').length;
+    const lostHandled = lostRows.length;
+    const dispatchCount = dispatchRows.length;
+
+    const stats = {
+      present,
+      late,
+      leave,
+      absent,
+      totalAttendance,
+      onTimeRate,
+      streak,
+      casesTotal,
+      casesResolved,
+      lostHandled,
+      dispatchCount
+    };
+
+    const medals = [];
+    if (streak >= 5 || (present >= 5 && late === 0 && absent === 0)) {
+      medals.push({
+        id: 'iron-guard',
+        icon: '🛡️',
+        title: 'Iron Guard',
+        subtitle: `เข้าเวรตรงเวลาต่อเนื่อง ${Math.max(streak, present)} ครั้ง`,
+        tier: 'gold'
+      });
+    }
+    if (casesResolved >= 3) {
+      medals.push({
+        id: 'case-closer',
+        icon: '⚖️',
+        title: 'Case Closer',
+        subtitle: `ปิดคดีเหตุการณ์สำเร็จ ${casesResolved} คดี`,
+        tier: 'emerald'
+      });
+    }
+    if (lostHandled >= 3) {
+      medals.push({
+        id: 'eagle-eye',
+        icon: '🦅',
+        title: 'Eagle Eye',
+        subtitle: `รับแจ้งและดูแลทรัพย์สิน ${lostHandled} รายการ`,
+        tier: 'cyan'
+      });
+    }
+    if (['PRESIDENT', 'VICE_PRESIDENT', 'ADMIN'].includes(member.role)) {
+      medals.push({
+        id: 'command-star',
+        icon: '👑',
+        title: 'Command Star',
+        subtitle: 'คณะผู้บังคับบัญชาสารวัตรนักเรียน',
+        tier: 'violet'
+      });
+    }
+    if (member.role === 'TEACHER' || member.shift_role === 'TEACHER') {
+      medals.push({
+        id: 'advisor',
+        icon: '🎓',
+        title: 'Advisor',
+        subtitle: 'ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน',
+        tier: 'indigo'
+      });
+    }
+    if (present >= 1 || casesTotal >= 1 || lostHandled >= 1) {
+      medals.push({
+        id: 'active-duty',
+        icon: '⭐',
+        title: 'Active Duty',
+        subtitle: 'กำลังพลปฏิบัติหน้าที่จริงในระบบ',
+        tier: 'amber'
+      });
+    }
+
+    const timeline = [];
+    const attStatusMeta = {
+      PRESENT: { icon: '✅', label: 'เข้าเวรตรงเวลา' },
+      LATE: { icon: '⏰', label: 'เข้าเวรสาย' },
+      LEAVE: { icon: '📝', label: 'ลากิจ / ลาป่วย' },
+      ABSENT: { icon: '❌', label: 'ขาดเวรปฏิบัติหน้าที่' }
+    };
+
+    for (const r of attRows) {
+      const meta = attStatusMeta[r.status] || { icon: '🛡️', label: r.status || 'บันทึกเวร' };
+      timeline.push({
+        type: 'attendance',
+        icon: meta.icon,
+        title: `${meta.label}${r.shift_code ? ` (เวร ${canonicalDutyDay(r.shift_code)})` : ''}`,
+        subtitle: r.duty_date ? `วันที่ ${r.duty_date}` : (r.notes || 'บันทึกการเช็คชื่อ'),
+        status: r.status || 'PRESENT',
+        date: r.created_at || (r.duty_date ? `${r.duty_date}T07:30:00+07:00` : '')
+      });
+    }
+    for (const l of leaveRows) {
+      timeline.push({
+        type: 'leave',
+        icon: '📄',
+        title: l.leave_type ? `คำร้องขอ${l.leave_type}` : 'คำร้องขอลาเวร',
+        subtitle: l.reason || 'บันทึกใบลาในระบบ',
+        status: l.status || 'PENDING',
+        date: l.created_at || l.leave_date || ''
+      });
+    }
+    for (const c of caseRows) {
+      timeline.push({
+        type: 'case',
+        icon: '🚨',
+        title: `${c.case_id || 'CASE'} • ${c.category || c.title || 'เหตุการณ์ทั่วไป'}`,
+        subtitle: c.location || c.description || 'ภายในโรงเรียน',
+        status: c.status || 'PENDING',
+        date: c.incident_date_time || c.created_at || ''
+      });
+    }
+    for (const it of lostRows) {
+      timeline.push({
+        type: 'lost',
+        icon: '📦',
+        title: `${it.item_code || 'LF'} • ${it.title || 'ทรัพย์สินสูญหาย'}`,
+        subtitle: it.location_found ? `พบที่ ${it.location_found}` : (it.category || 'คลังของหาย'),
+        status: it.status || 'WAITING_OWNER',
+        date: it.created_at || it.found_date || ''
+      });
+    }
+    for (const d of dispatchRows) {
+      timeline.push({
+        type: 'dispatch',
+        icon: '📣',
+        title: d.title || 'คำสั่งปฏิบัติการศูนย์บัญชาการ',
+        subtitle: String(d.final_text || d.message || '').replace(/\s+/g, ' ').slice(0, 90),
+        status: d.urgency || 'NORMAL',
+        date: d.created_at || ''
+      });
+    }
+
+    timeline.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+
+    return res.json({
+      success: true,
+      data: {
+        member: safeMember,
+        stats,
+        medals,
+        timeline: timeline.slice(0, 15)
+      }
+    });
+  } catch (err) {
+    console.error('[MEMBER-DOSSIER] Error:', err);
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 

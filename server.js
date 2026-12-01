@@ -43,6 +43,7 @@ const { registerLostFoundRoutes } = require('./routes/lostFound');
 const { registerAttendanceRoutes } = require('./routes/attendance');
 const { registerAnalyticsRoutes } = require('./routes/analytics');
 const { registerDispatchRoutes } = require('./routes/dispatch');
+const { registerSearchRoutes } = require('./routes/search');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -155,17 +156,45 @@ auth.registerAuthRoutes(app);
 registerSseRoutes(app);
 
 // Domain route modules
-registerMemberRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot: __dirname });
 const casesHelpers = registerCaseRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot: __dirname });
 const cardsHelpers = registerCardRoutes(app, { supabase, auth, uploadToGoogleDrive, downloadFromGoogleDrive, webRoot: __dirname });
-registerLostFoundRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, custodyOrFilter, isSchoolCustodyItem, webRoot: __dirname });
+const lostFoundHelpers = registerLostFoundRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, custodyOrFilter, isSchoolCustodyItem, webRoot: __dirname });
 const attendanceHelpers = registerAttendanceRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot: __dirname });
-registerAnalyticsRoutes(app, { supabase, auth, getAttendanceData: attendanceHelpers.getAttendanceData, getCasesCache: casesHelpers.getCasesCache });
-registerDispatchRoutes(app, { supabase, auth, broadcastWebEvent, webRoot: __dirname });
+const dispatchHelpers = registerDispatchRoutes(app, { supabase, auth, broadcastWebEvent, webRoot: __dirname });
+const memberHelpers = registerMemberRoutes(app, {
+  supabase,
+  auth,
+  broadcastWebEvent,
+  uploadToGoogleDrive,
+  webRoot: __dirname,
+  getAttendanceData: attendanceHelpers.getAttendanceData,
+  getCasesCache: casesHelpers.getCasesCache,
+  getLostFoundData: lostFoundHelpers.getLostFoundData,
+  getDispatchLogsFromCache: dispatchHelpers.getDispatchLogsFromCache
+});
+registerAnalyticsRoutes(app, {
+  supabase,
+  auth,
+  getAttendanceData: attendanceHelpers.getAttendanceData,
+  getCasesCache: casesHelpers.getCasesCache,
+  getLostFoundData: lostFoundHelpers.getLostFoundData,
+  getAcademicPeriod: memberHelpers.getAcademicPeriod,
+  fallbackRosters: attendanceHelpers.ATTENDANCE_FALLBACK_ROSTERS
+});
+registerSearchRoutes(app, {
+  supabase,
+  auth,
+  getCasesCache: casesHelpers.getCasesCache,
+  getLostFoundData: lostFoundHelpers.getLostFoundData,
+  getDispatchLogsFromCache: dispatchHelpers.getDispatchLogsFromCache
+});
 
 // HTML page routes
 app.get(['/analytics', '/analytics.html', '/stats-overview', '/records'], auth.requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'analytics.html'));
+});
+app.get(['/executive-brief', '/executive-brief.html', '/report-brief'], auth.requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'executive-brief.html'));
 });
 app.get(['/lost-found', '/lost-found.html'], auth.requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'lost-found.html'));

@@ -1,8 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const QRCode = require('qrcode');
 const {
   canonicalDutyDay,
-  baseDutyDay
+  baseDutyDay,
+  canonicalDutyId,
+  getWebDashboardUrl,
+  getCurrentQuarterAndYear
 } = require('../lib/shared_core');
 
 const VERSION_FILE = path.join(path.resolve(__dirname, '..'), 'version.json');
@@ -27,8 +31,44 @@ function readVersionMeta() {
   return { ...DEFAULT_VERSION_META };
 }
 
-function registerAnalyticsRoutes(app, { supabase, auth, getAttendanceData, getCasesCache }) {
-  const { canManageShiftLeadership } = auth;
+function getBangkokDateStr(offsetDays = 0) {
+  const bkkMs = Date.now() + 7 * 3600 * 1000 + offsetDays * 86400 * 1000;
+  return new Date(bkkMs).toISOString().slice(0, 10);
+}
+
+function resolveDateRange(preset = 'month', startDate = null, endDate = null) {
+  const cleanPreset = String(preset || 'month').toLowerCase();
+  if (startDate || endDate) {
+    return {
+      preset: cleanPreset,
+      startDate: startDate || null,
+      endDate: endDate || null,
+      label: `กำหนดเอง (${startDate || 'เริ่มต้น'} ถึง ${endDate || getBangkokDateStr(0)})`
+    };
+  }
+  const todayBkk = getBangkokDateStr(0);
+  if (cleanPreset === 'week' || cleanPreset === '7d') {
+    return { preset: 'week', startDate: getBangkokDateStr(-6), endDate: todayBkk, label: 'รอบ 7 วันล่าสุด (สัปดาห์นี้)' };
+  }
+  if (cleanPreset === 'month' || cleanPreset === '30d' || cleanPreset === '1m') {
+    return { preset: 'month', startDate: getBangkokDateStr(-29), endDate: todayBkk, label: 'รอบ 30 วันล่าสุด (เดือนนี้)' };
+  }
+  if (cleanPreset === 'quarter' || cleanPreset === '90d' || cleanPreset === '3m') {
+    return { preset: 'quarter', startDate: getBangkokDateStr(-89), endDate: todayBkk, label: 'รอบ 90 วันล่าสุด (ไตรมาสนี้)' };
+  }
+  return { preset: 'all', startDate: null, endDate: null, label: 'ข้อมูลสะสมทั้งหมด' };
+}
+
+function registerAnalyticsRoutes(app, {
+  supabase,
+  auth,
+  getAttendanceData,
+  getCasesCache,
+  getLostFoundData = () => ({ items: [] }),
+  getAcademicPeriod = () => null,
+  fallbackRosters = {}
+}) {
+  const { canManageShiftLeadership, requireAuth } = auth;
 
 app.get('/health', (req, res) => {
   res.json({
@@ -180,10 +220,7 @@ app.get('/api/stats', async (req, res) => {
   }
 });
 
-app.get('/api/analytics/overview', async (req, res) => {
-  try {
-    const { startDate, endDate, preset = 'all' } = req.query;
-
+async function collectAnalyticsOverview({ startDate = null, endDate = null, reqUser = null } = {}) {
     // 1. Fetch Members (เฉพาะสมาชิกสถานะ ACTIVE ที่ได้รับการอนุมัติแล้วเท่านั้น)
     let members = [];
     try {
@@ -205,7 +242,7 @@ app.get('/api/analytics/overview', async (req, res) => {
     } catch (e) {}
 
     if (members.length === 0) {
-      members = Object.entries(ATTENDANCE_FALLBACK_ROSTERS).flatMap(([shift, list]) => 
+      members = Object.entries(fallbackRosters || {}).flatMap(([shift, list]) => 
         list.map((m, idx) => ({
           ...m,
           duty_day: shift,
@@ -293,18 +330,35 @@ app.get('/api/analytics/overview', async (req, res) => {
       if (!iErr && Array.isArray(iData)) lostItems = iData;
     } catch (e) {}
 
+    if (lostItems.length === 0) {
+      try {
+        const localLf = getLostFoundData();
+        lostItems = (localLf?.items || []).filter(it => {
+          const dt = (it.created_at || it.found_date || '').slice(0, 10);
+          if (startDate && dt && dt < startDate) return false;
+          if (endDate && dt && dt > endDate) return false;
+          return true;
+        });
+      } catch (e) {}
+    }
+
     // 6. Aggregate Member Metrics
     const memberMap = {};
     members.forEach(m => {
-      memberMap[m.duty_id] = {
-        duty_id: m.duty_id,
-        name: `${m.first_name || ''} ${m.last_name || ''}`.trim() || m.duty_id,
+      if (!m.duty_id) return;
+      const normId = canonicalDutyId(m.duty_id);
+      memberMap[normId] = {
+        id: m.id || normId,
+        duty_id: normId,
+        name: `${m.first_name || ''} ${m.last_name || ''}`.trim() || normId,
         nickname: m.nickname || '',
         class_room: m.grade_class || m.room || '',
-        duty_day: m.duty_day || 'M',
+        duty_day: canonicalDutyDay(m.duty_day) || 'M',
+        role: m.role || 'MEMBER',
+        shift_role: m.shift_role || 'OFFICER',
         is_head: !!m.is_head,
         is_deputy: !!m.is_deputy,
-        photo_url: m.photo_url || '',
+        photo_url: m.profile_image_url || m.photo_url || '',
         present_count: 0,
         late_count: 0,
         leave_count: 0,
@@ -316,19 +370,20 @@ app.get('/api/analytics/overview', async (req, res) => {
 
     attendance.forEach(rec => {
       // 🛡️ บันทึกเฉพาะสารวัตรที่มีตัวตนจริงในฐานข้อมูล members เท่านั้น ป้องกัน duty_id ผีแปลกปลอมโผล่บน Leaderboard
-      if (!memberMap[rec.duty_id]) {
+      const normRecId = canonicalDutyId(rec.duty_id);
+      if (!normRecId || !memberMap[normRecId]) {
         return;
       }
       const st = rec.status;
-      memberMap[rec.duty_id].total_attendance++;
-      if (st === 'PRESENT') memberMap[rec.duty_id].present_count++;
-      else if (st === 'LATE') memberMap[rec.duty_id].late_count++;
-      else if (st === 'LEAVE') memberMap[rec.duty_id].leave_count++;
-      else if (st === 'ABSENT') memberMap[rec.duty_id].absent_count++;
+      memberMap[normRecId].total_attendance++;
+      if (st === 'PRESENT') memberMap[normRecId].present_count++;
+      else if (st === 'LATE') memberMap[normRecId].late_count++;
+      else if (st === 'LEAVE') memberMap[normRecId].leave_count++;
+      else if (st === 'ABSENT') memberMap[normRecId].absent_count++;
     });
 
     leaves.forEach(l => {
-      const dutyId = (l.members && l.members.duty_id) ? l.members.duty_id : l.duty_id;
+      const dutyId = canonicalDutyId((l.members && l.members.duty_id) ? l.members.duty_id : l.duty_id);
       if (dutyId && memberMap[dutyId]) {
         const lType = l.leave_type || 'ขอลา';
         memberMap[dutyId].leave_types[lType] = (memberMap[dutyId].leave_types[lType] || 0) + 1;
@@ -367,7 +422,8 @@ app.get('/api/analytics/overview', async (req, res) => {
       F: { present: 0, late: 0, leave: 0, absent: 0 }
     };
     attendance.forEach(r => {
-      const sh = canonicalDutyDay(r.shift_code || (memberMap[r.duty_id] ? memberMap[r.duty_id].duty_day : 'M'));
+      const normRecId = canonicalDutyId(r.duty_id);
+      const sh = baseDutyDay(canonicalDutyDay(r.shift_code || (memberMap[normRecId] ? memberMap[normRecId].duty_day : 'M')));
       if (shiftStats[sh]) {
         if (r.status === 'PRESENT') shiftStats[sh].present++;
         else if (r.status === 'LATE') shiftStats[sh].late++;
@@ -488,58 +544,205 @@ app.get('/api/analytics/overview', async (req, res) => {
       };
     });
 
+    const overviewData = {
+      summary: {
+        totalAttendance,
+        totalPresent,
+        totalLate,
+        totalLeave,
+        totalAbsent,
+        readinessRate,
+        totalMembers: members.length
+      },
+      shiftStats,
+      leaveTypes,
+      leaderboard,
+      cases: {
+        total: cases.length,
+        pending: cases.filter(c => c.status !== 'RESOLVED').length,
+        investigating: cases.filter(c => c.status === 'INVESTIGATING' || c.status === 'IN_PROGRESS').length,
+        resolved: cases.filter(c => c.status === 'RESOLVED').length,
+        recent: cases.slice(0, 10).map(c => ({
+          id: c.case_id || c.id,
+          case_id: c.case_id,
+          title: c.category || c.title || (c.description ? c.description.split('\n')[0] : '') || c.case_id || 'เหตุการณ์ทั่วไป',
+          category: c.category || 'ทั่วไป',
+          description: c.description || '',
+          location: c.location || 'ในโรงเรียน',
+          incident_date: c.incident_date_time ? c.incident_date_time.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : ''),
+          incident_date_time: c.incident_date_time || c.created_at,
+          status: c.status || 'PENDING',
+          evidence_count: Array.isArray(c.evidence_urls) ? c.evidence_urls.length : (c.evidence_url ? 1 : 0),
+          evidence_urls: Array.isArray(c.evidence_urls) ? c.evidence_urls : (c.evidence_url ? [c.evidence_url] : []),
+          reporter_name: c.reporter_name || '',
+          reporter_grade: c.reporter_grade || '',
+          contact_info: c.contact_info || '',
+          officer_name: c.officer_name || ''
+        }))
+      },
+      lostFound: {
+        total: lostItems.length,
+        waiting: lostItems.filter(i => i.status === 'WAITING_OWNER').length,
+        claimed: lostItems.filter(i => i.status === 'CLAIMED').length,
+        recent: lostItems.slice(0, 10)
+      },
+      organization,
+      canManageLeadership: canManageShiftLeadership(reqUser)
+    };
+
+    return { members, overviewData };
+}
+
+app.get('/api/analytics/overview', async (req, res) => {
+  try {
+    const { startDate, endDate, preset = 'all' } = req.query;
+    const { overviewData } = await collectAnalyticsOverview({
+      startDate,
+      endDate,
+      reqUser: req.user
+    });
+
     res.json({
       success: true,
       query: { startDate: startDate || null, endDate: endDate || null, preset },
-      data: {
-        summary: {
-          totalAttendance,
-          totalPresent,
-          totalLate,
-          totalLeave,
-          totalAbsent,
-          readinessRate,
-          totalMembers: members.length
-        },
-        shiftStats,
-        leaveTypes,
-        leaderboard,
-        cases: {
-          total: cases.length,
-          pending: cases.filter(c => c.status !== 'RESOLVED').length,
-          investigating: cases.filter(c => c.status === 'INVESTIGATING' || c.status === 'IN_PROGRESS').length,
-          resolved: cases.filter(c => c.status === 'RESOLVED').length,
-          recent: cases.slice(0, 10).map(c => ({
-            id: c.case_id || c.id,
-            case_id: c.case_id,
-            title: c.category || c.title || (c.description ? c.description.split('\n')[0] : '') || c.case_id || 'เหตุการณ์ทั่วไป',
-            category: c.category || 'ทั่วไป',
-            description: c.description || '',
-            location: c.location || 'ในโรงเรียน',
-            incident_date: c.incident_date_time ? c.incident_date_time.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : ''),
-            incident_date_time: c.incident_date_time || c.created_at,
-            status: c.status || 'PENDING',
-            evidence_count: Array.isArray(c.evidence_urls) ? c.evidence_urls.length : (c.evidence_url ? 1 : 0),
-            evidence_urls: Array.isArray(c.evidence_urls) ? c.evidence_urls : (c.evidence_url ? [c.evidence_url] : []),
-            reporter_name: c.reporter_name || '',
-            reporter_grade: c.reporter_grade || '',
-            contact_info: c.contact_info || '',
-            officer_name: c.officer_name || ''
-          }))
-        },
-        lostFound: {
-          total: lostItems.length,
-          waiting: lostItems.filter(i => i.status === 'WAITING_OWNER').length,
-          claimed: lostItems.filter(i => i.status === 'CLAIMED').length,
-          recent: lostItems.slice(0, 10)
-        },
-        organization,
-        canManageLeadership: canManageShiftLeadership(req.user)
-      }
+      data: overviewData
     });
   } catch (err) {
     console.error('Analytics API error:', err);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/analytics/executive-brief', requireAuth, async (req, res) => {
+  try {
+    const resolved = resolveDateRange(req.query.preset || 'month', req.query.startDate, req.query.endDate);
+    const { members, overviewData } = await collectAnalyticsOverview({
+      startDate: resolved.startDate,
+      endDate: resolved.endDate,
+      reqUser: req.user
+    });
+
+    const periodMeta = (typeof getAcademicPeriod === 'function' ? getAcademicPeriod() : null) || getCurrentQuarterAndYear();
+    const academicLabel = periodMeta.fullLabel || periodMeta.semesterName || `ปีการศึกษา ${periodMeta.academicYear || ''}`.trim();
+
+    const shiftBreakdown = ['M', 'T', 'W', 'Th', 'F'].map((shiftCode) => {
+      const org = overviewData.organization.find((o) => o.shift_code === shiftCode) || {};
+      const st = overviewData.shiftStats[shiftCode] || { present: 0, late: 0, leave: 0, absent: 0 };
+      const total = st.present + st.late + st.leave + st.absent;
+      const readinessRate = total > 0 ? Math.round(((st.present + st.leave) / total) * 100) : 100;
+      return {
+        shiftCode,
+        shiftName: org.shift_name || `เวร ${shiftCode}`,
+        dutyDesc: org.duty_desc || 'ปฏิบัติหน้าที่สารวัตรนักเรียน',
+        headName: org.head ? `${org.head.name}${org.head.nickname ? ` (${org.head.nickname})` : ''}` : '-',
+        memberCount: org.total_members || 0,
+        present: st.present,
+        late: st.late,
+        leave: st.leave,
+        absent: st.absent,
+        total,
+        readinessRate
+      };
+    });
+
+    const standoutOfficers = overviewData.leaderboard
+      .filter((m) => m.role !== 'TEACHER' && m.shift_role !== 'TEACHER')
+      .map((m) => {
+        const att = m.present_count + m.late_count;
+        const onTimeRate = att > 0 ? Math.round((m.present_count / att) * 100) : 100;
+        return {
+          id: m.id,
+          duty_id: m.duty_id,
+          name: m.name,
+          nickname: m.nickname,
+          class_room: m.class_room,
+          duty_day: m.duty_day,
+          present_count: m.present_count,
+          late_count: m.late_count,
+          leave_count: m.leave_count,
+          absent_count: m.absent_count,
+          onTimeRate
+        };
+      })
+      .sort((a, b) => {
+        if (b.present_count !== a.present_count) return b.present_count - a.present_count;
+        const penA = a.late_count + a.absent_count;
+        const penB = b.late_count + b.absent_count;
+        if (penA !== penB) return penA - penB;
+        return String(a.duty_id || '').localeCompare(String(b.duty_id || ''));
+      })
+      .slice(0, 5);
+
+    const disciplineWatch = overviewData.leaderboard
+      .filter((m) => m.role !== 'TEACHER' && m.shift_role !== 'TEACHER' && m.total_penalties > 0)
+      .sort((a, b) => {
+        if (b.absent_count !== a.absent_count) return b.absent_count - a.absent_count;
+        if (b.late_count !== a.late_count) return b.late_count - a.late_count;
+        return b.leave_count - a.leave_count;
+      })
+      .slice(0, 5);
+
+    const presidentRow = members.find((m) => m.role === 'PRESIDENT') || null;
+    const advisorRow = members.find((m) => m.role === 'TEACHER' || m.shift_role === 'TEACHER') || null;
+    const formatMemberName = (m) => m ? `${m.first_name || ''} ${m.last_name || ''}`.trim() : '';
+
+    const signatories = {
+      president: {
+        name: formatMemberName(presidentRow) || '................................................',
+        title: 'ประธานสารวัตรนักเรียน',
+        detail: presidentRow?.grade_class || 'คณะกรรมการสภานักเรียนฝ่ายสารวัตร'
+      },
+      advisor: {
+        name: formatMemberName(advisorRow) || '................................................',
+        title: 'ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน',
+        detail: 'งานส่งเสริมความประพฤติและวินัยนักเรียน'
+      },
+      deputyDirector: {
+        name: '................................................',
+        title: 'รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน',
+        detail: 'โรงเรียนพระนารายณ์'
+      }
+    };
+
+    const todayCode = getBangkokDateStr(0).replace(/-/g, '');
+    const docId = `BRIEF-${todayCode}-${resolved.preset.toUpperCase()}`;
+    const verifyUrl = `${getWebDashboardUrl()}/executive-brief?preset=${encodeURIComponent(resolved.preset)}`;
+    const qrSvg = await QRCode.toString(verifyUrl, {
+      type: 'svg',
+      margin: 1,
+      width: 96,
+      color: { dark: '#0f172a', light: '#ffffff' }
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        period: {
+          preset: resolved.preset,
+          label: resolved.label,
+          startDate: resolved.startDate,
+          endDate: resolved.endDate,
+          academicLabel,
+          generatedAt: new Date().toISOString()
+        },
+        summary: overviewData.summary,
+        shiftBreakdown,
+        leaveTypes: overviewData.leaveTypes,
+        standoutOfficers,
+        disciplineWatch,
+        cases: overviewData.cases,
+        lostFound: overviewData.lostFound,
+        signatories,
+        verification: {
+          docId,
+          verifyUrl,
+          qrSvg
+        }
+      }
+    });
+  } catch (err) {
+    console.error('[EXECUTIVE-BRIEF] Error:', err);
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 }

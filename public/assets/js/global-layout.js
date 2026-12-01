@@ -34,6 +34,7 @@
     { id: 'roster', label: 'ทำเนียบสารวัตรทั้งหมด', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', href: '/?tab=roster' },
     { id: 'attendance-scan', label: 'เช็คชื่อ', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', href: '/attendance-scan', highlight: 'emerald' },
     { id: 'analytics', label: 'สถิติ & คลังข้อมูล', icon: '<path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-6"/>', href: '/analytics', highlight: 'cyan' },
+    { id: 'executive-brief', label: 'รายงานสรุปผู้บริหาร (A4)', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', href: '/executive-brief', highlight: 'amber' },
     { id: 'card-studio', label: 'ทำบัตร', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M6 16c.6-1.3 1.3-2 2-2s1.4.7 2 2m3-4h5m-5 3h5"/>', href: '/card-studio' },
     { id: 'lost-found', label: 'ของหาย', icon: '<path d="m4 7 8-4 8 4v10l-8 4-8-4z"/><path d="m4 7 8 4 8-4m-8 4v10"/>', href: '/lost-found' }
   ];
@@ -128,6 +129,11 @@
 
           <!-- Page actions and account controls remain available beside the menu. -->
           <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 flex-nowrap" id="header-action-container">
+            <button id="btn-mdt-search" type="button" onclick="window.openSarawatMdtSearch && window.openSarawatMdtSearch()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/35 hover:border-cyan-400/60 text-xs font-medium text-cyan-200 transition active:scale-95" title="ค้นหาฐานข้อมูลกลาง (Ctrl+K)">
+              <svg class="w-3.5 h-3.5 text-cyan-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <span class="hidden sm:inline">ค้นหา</span>
+              <kbd class="hidden md:inline-block px-1 py-0.5 text-[10px] font-mono rounded bg-black/60 border border-slate-700 text-slate-400">Ctrl+K</kbd>
+            </button>
             <!-- Optional Page-Specific Action Slot -->
             <div id="header-page-action-slot" class="flex items-center gap-1.5"></div>
 
@@ -631,6 +637,16 @@
     }
   };
 
+  function mountMdtSearchScript() {
+    if (isPublicPortalPage() || document.querySelector('script[src*="/assets/js/mdt-search.js"]')) {
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = '/assets/js/mdt-search.js';
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
   function mountVersionBadgeScript() {
     if (document.getElementById('sarawat-os-version-dock') || document.querySelector('script[src*="/assets/js/version-badge.js"]')) {
       return;
@@ -651,11 +667,13 @@
     document.addEventListener('DOMContentLoaded', () => {
       mountGlobalHeader();
       mountVersionBadgeScript();
+      mountMdtSearchScript();
       loadUserProfile();
     });
   } else {
     mountGlobalHeader();
     mountVersionBadgeScript();
+    mountMdtSearchScript();
     loadUserProfile();
   }
 

@@ -583,6 +583,18 @@
             </div>
           </div>
 
+          <!-- Dossier Mode Switch Tabs -->
+          <div id="dossier-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-tactical-900 border border-tactical-border">
+            <button id="dossier-tab-info" type="button" onclick="switchDossierTab('info')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center gap-1.5">
+              <span>👤</span>
+              <span>ข้อมูลส่วนตัว</span>
+            </button>
+            <button id="dossier-tab-service" type="button" onclick="switchDossierTab('service')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white border border-transparent flex items-center justify-center gap-1.5">
+              <span>📂</span>
+              <span>แฟ้มปฏิบัติหน้าที่</span>
+            </button>
+          </div>
+
           <!-- VIEW MODE CONTAINER -->
           <div id="dossier-view-grid" class="space-y-4">
             <!-- Dossier Name & Nickname Block -->
@@ -642,6 +654,62 @@
                 <span>📋</span>
                 <span>คัดลอกข้อมูลทั้งหมด</span>
               </button>
+            </div>
+          </div>
+
+          <!-- SERVICE DOSSIER TAB PANEL -->
+          <div id="dossier-service-panel" class="hidden space-y-3.5">
+            <div id="dossier-service-loading" class="py-10 text-center text-xs font-mono text-slate-400">
+              ⏳ กำลังดึงแฟ้มประวัติปฏิบัติหน้าที่รายบุคคล...
+            </div>
+            <div id="dossier-service-content" class="hidden space-y-3.5">
+              <div class="grid grid-cols-4 gap-2 text-center">
+                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                  <div class="text-[10px] font-mono text-emerald-300">มาเวร</div>
+                  <div id="ds-present" class="text-lg font-extrabold font-mono text-white mt-0.5">0</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                  <div class="text-[10px] font-mono text-amber-300">สาย</div>
+                  <div id="ds-late" class="text-lg font-extrabold font-mono text-white mt-0.5">0</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30">
+                  <div class="text-[10px] font-mono text-sky-300">ลา</div>
+                  <div id="ds-leave" class="text-lg font-extrabold font-mono text-white mt-0.5">0</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
+                  <div class="text-[10px] font-mono text-rose-300">ขาด</div>
+                  <div id="ds-absent" class="text-lg font-extrabold font-mono text-white mt-0.5">0</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div class="p-2.5 rounded-xl bg-tactical-900 border border-tactical-border">
+                  <div class="text-[10px] text-slate-400 font-mono">ตรงเวลา</div>
+                  <div id="ds-ontime-rate" class="text-sm font-bold font-mono text-emerald-300 mt-0.5">100%</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-tactical-900 border border-tactical-border">
+                  <div class="text-[10px] text-slate-400 font-mono">เข้าเวรต่อเนื่อง</div>
+                  <div id="ds-streak" class="text-sm font-bold font-mono text-amber-300 mt-0.5">0 ครั้ง</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-tactical-900 border border-tactical-border">
+                  <div class="text-[10px] text-slate-400 font-mono">คดีที่รับผิดชอบ</div>
+                  <div id="ds-cases" class="text-sm font-bold font-mono text-cyan-300 mt-0.5">0/0</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-tactical-900 border border-tactical-border">
+                  <div class="text-[10px] text-slate-400 font-mono">คลังของหาย</div>
+                  <div id="ds-lost" class="text-sm font-bold font-mono text-indigo-300 mt-0.5">0 รายการ</div>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-mono font-bold text-slate-300">🏅 เหรียญเกียรติยศและเครื่องหมายปฏิบัติงาน</div>
+                <div id="dossier-medals-container" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="text-[11px] font-mono font-bold text-slate-300">🕒 ไทม์ไลน์ปฏิบัติหน้าที่ล่าสุด</div>
+                <div id="dossier-timeline-container" class="max-h-56 overflow-y-auto custom-scrollbar space-y-1.5 pr-1"></div>
+              </div>
             </div>
           </div>
 
@@ -1425,8 +1493,10 @@
           if (urlParams.get('edit') === 'self' || urlParams.get('memberId')) {
             const memberId = urlParams.get('memberId') || (window.currentUser && (window.currentUser.memberId || allMembers.find(m => m.discord_id === window.currentUser.id)?.id));
             if (memberId) {
-              openCardModal(memberId);
-              setTimeout(() => toggleMemberEditMode(true), 250);
+              openCardModal(memberId, { tab: urlParams.get('dossier') === '1' ? 'service' : 'info' });
+              if (urlParams.get('edit') === 'self') {
+                setTimeout(() => toggleMemberEditMode(true), 250);
+              }
             }
           }
         } else {
@@ -1448,7 +1518,19 @@
         // Process Cases
         if (casesRes && casesRes.success) {
           allCases = casesRes.data || [];
-          try { renderCases(allCases); } catch (e) { console.error('renderCases error:', e); }
+          try {
+            renderCases(allCases);
+            const caseParam = new URLSearchParams(window.location.search).get('caseId');
+            if (caseParam) {
+              const targetCard = Array.from(document.querySelectorAll('[data-case-id]'))
+                .find((el) => el.getAttribute('data-case-id') === caseParam);
+              if (targetCard) {
+                targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                targetCard.classList.add('ring-2', 'ring-amber-400');
+                setTimeout(() => targetCard.classList.remove('ring-2', 'ring-amber-400'), 3500);
+              }
+            }
+          } catch (e) { console.error('renderCases error:', e); }
         }
 
       } catch (err) {
@@ -1967,8 +2049,9 @@
         const evidenceUrls = Array.isArray(rawUrls) ? rawUrls : (rawUrls ? [rawUrls] : []);
         const evidenceCount = evidenceUrls.length;
 
+        const safeCaseAttr = String(c.case_id || c.id || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         return `
-          <div class="p-3.5 rounded-xl bg-tactical-900 border ${isPending ? 'border-amber-500/40' : 'border-tactical-border'} space-y-2.5">
+          <div data-case-id="${safeCaseAttr}" class="p-3.5 rounded-xl bg-tactical-900 border ${isPending ? 'border-amber-500/40' : 'border-tactical-border'} space-y-2.5 transition">
             <div class="flex items-center justify-between">
               <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-tactical-800 text-amber-400 border border-tactical-border">${c.case_id || 'CASE'}</span>
               <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isPending ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} font-semibold">
@@ -2173,10 +2256,136 @@
     }
 
     // 9. Card Modal Logic (CR80 Standard Replica)
-    async function openCardModal(memberId) {
+    const dossierCache = new Map();
+    let activeDossierTab = 'info';
+
+    function escapeHtmlDossier(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    async function switchDossierTab(tab) {
+      activeDossierTab = tab === 'service' ? 'service' : 'info';
+      const tabInfoBtn = document.getElementById('dossier-tab-info');
+      const tabServiceBtn = document.getElementById('dossier-tab-service');
+      const viewGrid = document.getElementById('dossier-view-grid');
+      const servicePanel = document.getElementById('dossier-service-panel');
+      const editContainer = document.getElementById('dossier-edit-container');
+
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center justify-center gap-1.5';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white border border-transparent flex items-center justify-center gap-1.5';
+
+      if (tabInfoBtn) tabInfoBtn.className = activeDossierTab === 'info' ? activeCls : inactiveCls;
+      if (tabServiceBtn) tabServiceBtn.className = activeDossierTab === 'service' ? activeCls : inactiveCls;
+
+      if (editContainer && !editContainer.classList.contains('hidden')) {
+        toggleMemberEditMode(false);
+      }
+
+      if (activeDossierTab === 'service') {
+        if (viewGrid) viewGrid.classList.add('hidden');
+        if (servicePanel) servicePanel.classList.remove('hidden');
+        if (activeCardMember?.id) {
+          await loadOfficerDossier(activeCardMember.id);
+        }
+      } else {
+        if (servicePanel) servicePanel.classList.add('hidden');
+        if (viewGrid) viewGrid.classList.remove('hidden');
+      }
+    }
+
+    async function loadOfficerDossier(memberId) {
+      const loadingEl = document.getElementById('dossier-service-loading');
+      const contentEl = document.getElementById('dossier-service-content');
+      if (!memberId) return;
+
+      const renderDossierData = (d) => {
+        const stats = d.stats || {};
+        document.getElementById('ds-present').textContent = stats.present ?? 0;
+        document.getElementById('ds-late').textContent = stats.late ?? 0;
+        document.getElementById('ds-leave').textContent = stats.leave ?? 0;
+        document.getElementById('ds-absent').textContent = stats.absent ?? 0;
+        document.getElementById('ds-ontime-rate').textContent = `${stats.onTimeRate ?? 100}%`;
+        document.getElementById('ds-streak').textContent = `${stats.streak ?? 0} ครั้ง`;
+        document.getElementById('ds-cases').textContent = `${stats.casesResolved ?? 0}/${stats.casesTotal ?? 0}`;
+        document.getElementById('ds-lost').textContent = `${stats.lostHandled ?? 0} รายการ`;
+
+        const medalsEl = document.getElementById('dossier-medals-container');
+        const medals = Array.isArray(d.medals) ? d.medals : [];
+        if (medalsEl) {
+          medalsEl.innerHTML = medals.length > 0
+            ? medals.map((m) => `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200" title="${escapeHtmlDossier(m.subtitle)}">
+                <span>${escapeHtmlDossier(m.icon)}</span>
+                <span class="font-bold">${escapeHtmlDossier(m.title)}</span>
+              </span>
+            `).join('')
+            : '<span class="text-[11px] text-slate-500 font-mono">ยังไม่ได้รับเหรียญเกียรติยศในรอบนี้</span>';
+        }
+
+        const tlEl = document.getElementById('dossier-timeline-container');
+        const timeline = Array.isArray(d.timeline) ? d.timeline : [];
+        if (tlEl) {
+          tlEl.innerHTML = timeline.length > 0
+            ? timeline.map((item) => {
+              const dtStr = item.date
+                ? new Date(item.date).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'short', timeStyle: 'short' })
+                : '-';
+              return `
+                <div class="p-2.5 rounded-xl bg-tactical-900 border border-tactical-border flex items-start justify-between gap-2 text-xs">
+                  <div class="flex items-start gap-2 min-w-0">
+                    <span class="shrink-0 mt-0.5">${escapeHtmlDossier(item.icon || '•')}</span>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-100 truncate">${escapeHtmlDossier(item.title)}</div>
+                      <div class="text-[11px] text-slate-400 truncate">${escapeHtmlDossier(item.subtitle || '')}</div>
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-mono text-slate-500 shrink-0">${escapeHtmlDossier(dtStr)}</span>
+                </div>
+              `;
+            }).join('')
+            : '<div class="p-4 rounded-xl bg-tactical-900 border border-tactical-border text-center text-[11px] text-slate-500 font-mono">ยังไม่มีประวัติการปฏิบัติหน้าที่ล่าสุด</div>';
+        }
+      };
+
+      if (dossierCache.has(memberId)) {
+        renderDossierData(dossierCache.get(memberId));
+        if (loadingEl) loadingEl.classList.add('hidden');
+        if (contentEl) contentEl.classList.remove('hidden');
+        return;
+      }
+
+      if (loadingEl) {
+        loadingEl.textContent = '⏳ กำลังดึงแฟ้มประวัติปฏิบัติหน้าที่รายบุคคล...';
+        loadingEl.classList.remove('hidden');
+      }
+      if (contentEl) contentEl.classList.add('hidden');
+
+      try {
+        const res = await fetch(`/api/members/${encodeURIComponent(memberId)}/dossier`);
+        const json = await res.json();
+        if (!json?.success || !json.data) throw new Error(json?.error || 'โหลดข้อมูลไม่สำเร็จ');
+        dossierCache.set(memberId, json.data);
+        renderDossierData(json.data);
+        if (loadingEl) loadingEl.classList.add('hidden');
+        if (contentEl) contentEl.classList.remove('hidden');
+      } catch (err) {
+        if (loadingEl) {
+          loadingEl.textContent = `⚠️ ไม่สามารถโหลดแฟ้มปฏิบัติหน้าที่ได้: ${err.message}`;
+        }
+      }
+    }
+
+    async function openCardModal(memberId, opts = {}) {
       const m = allMembers.find(item => item.id === memberId);
       if (!m) return;
       activeCardMember = m;
+      window.openCardModal = openCardModal;
+      window.switchDossierTab = switchDossierTab;
 
       await loadCardStudioConfig();
 
@@ -2359,7 +2568,9 @@
           statusPill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ACTIVE พร้อมปฏิบัติหน้าที่';
         }
       }
+      activeDossierTab = opts.tab === 'service' ? 'service' : 'info';
       toggleMemberEditMode(false);
+      switchDossierTab(activeDossierTab);
 
       const modalCard = document.getElementById('card-modal');
       modalCard.classList.remove('hidden');
@@ -2367,6 +2578,8 @@
       if (modalInner) modalInner.scrollTop = 0;
       document.body.classList.add('overflow-hidden');
     }
+    window.openCardModal = openCardModal;
+    window.switchDossierTab = switchDossierTab;
 
     function closeCardModal() {
       document.getElementById('card-modal').classList.add('hidden');
@@ -2780,15 +2993,28 @@
           else reCropBtn.classList.add('hidden');
         }
 
+        const tabsEl = document.getElementById('dossier-tabs');
+        const servicePanelEl = document.getElementById('dossier-service-panel');
         container.classList.remove('hidden');
+        if (tabsEl) tabsEl.classList.add('hidden');
+        if (servicePanelEl) servicePanelEl.classList.add('hidden');
         if (viewGrid) viewGrid.classList.add('hidden');
         if (toggleBtn) {
           toggleBtn.classList.add('bg-amber-500/30');
           toggleBtn.innerHTML = '<span>✕</span><span>ปิดโหมดแก้ไข</span>';
         }
       } else {
+        const tabsEl = document.getElementById('dossier-tabs');
+        const servicePanelEl = document.getElementById('dossier-service-panel');
         container.classList.add('hidden');
-        if (viewGrid) viewGrid.classList.remove('hidden');
+        if (tabsEl) tabsEl.classList.remove('hidden');
+        if (activeDossierTab === 'service') {
+          if (viewGrid) viewGrid.classList.add('hidden');
+          if (servicePanelEl) servicePanelEl.classList.remove('hidden');
+        } else {
+          if (servicePanelEl) servicePanelEl.classList.add('hidden');
+          if (viewGrid) viewGrid.classList.remove('hidden');
+        }
         if (toggleBtn) {
           toggleBtn.classList.remove('bg-amber-500/30');
           toggleBtn.innerHTML = '<span>✏️</span><span>แก้ไขข้อมูล (Admin/Executive)</span>';

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-[#02050a] text-slate-100 antialiased">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายงานสรุปผลการปฏิบัติงานสารวัตรนักเรียน (Executive Brief A4)</title>
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/assets/js/global-tailwind.js"></script>
+  <link rel="stylesheet" href="/assets/css/global-theme.css">
+  <script src="/assets/js/global-layout.js" defer></script>
+
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 11mm;
+    }
+
+    body {
+      font-family: 'Prompt', system-ui, sans-serif;
+    }
+
+    #executive-brief-sheet {
+      width: 210mm;
+      max-width: 100%;
+      min-height: 297mm;
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .brief-table th,
+    .brief-table td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      font-size: 11.5px;
+    }
+
+    .brief-table th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    @media print {
+      html,
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      #sarawat-global-header,
+      .no-print {
+        display: none !important;
+      }
+
+      #brief-main-wrapper {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+      }
+
+      #executive-brief-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: 0 !important;
+      }
+
+      .print-avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#02050a] text-slate-200">
+
+  <!-- Toolbar (Screen Only) -->
+  <section class="no-print max-w-5xl w-full mx-auto px-4 pt-4">
+    <div class="p-3 sm:p-4 rounded-2xl bg-[#070d19]/95 border border-[#162238] flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="/analytics" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+          ← กลับคลังสถิติ
+        </a>
+        <div>
+          <h1 class="text-sm font-bold text-white">📑 รายงานสรุปผู้บริหาร 1 คลิก (Executive Brief A4/PDF)</h1>
+          <p class="text-[11px] text-slate-400">เอกสารทางการสำหรับเสนอรองผู้อำนวยการ ครูที่ปรึกษา และคณะกรรมการ</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="loadBrief('week')" data-brief-preset="week" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">สัปดาห์นี้</button>
+        <button type="button" onclick="loadBrief('month')" data-brief-preset="month" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">เดือนนี้</button>
+        <button type="button" onclick="loadBrief('quarter')" data-brief-preset="quarter" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">ไตรมาสนี้</button>
+        <button type="button" onclick="loadBrief('all')" data-brief-preset="all" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">ทั้งหมด</button>
+        <button type="button" onclick="window.print()" class="ml-1 px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow flex items-center gap-1.5 transition active:scale-95">
+          <span>🖨️</span>
+          <span>พิมพ์ / บันทึก PDF</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Official A4 Sheet -->
+  <main id="brief-main-wrapper" class="max-w-5xl w-full mx-auto px-4 py-5 flex-1 flex justify-center">
+    <article id="executive-brief-sheet" class="rounded-xl border border-slate-300 p-6 sm:p-8 space-y-5">
+      <div id="brief-loading" class="py-20 text-center text-sm text-slate-500">
+        ⏳ กำลังรวบรวมข้อมูลรายงานสรุปผู้บริหารจากฐานข้อมูลกลาง...
+      </div>
+
+      <div id="brief-content" class="hidden space-y-4">
+        <!-- Official Document Header -->
+        <header class="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-3.5">
+          <div class="flex items-center gap-3.5">
+            <img src="/assets/school_emblem.png" alt="ตราโรงเรียนพระนารายณ์" class="w-14 h-16 object-contain shrink-0">
+            <img src="/assets/sarawat_logo.png" alt="ตราสารวัตรนักเรียน" class="w-12 h-12 object-contain shrink-0" onerror="this.src='/assets/logo.png'">
+            <div class="space-y-0.5">
+              <div class="text-xs font-semibold text-slate-600">กลุ่มบริหารกิจการนักเรียน • โรงเรียนพระนารายณ์</div>
+              <h2 class="text-lg font-bold text-slate-950 leading-snug">รายงานสรุปผลการปฏิบัติหน้าที่สารวัตรนักเรียน (Executive Brief)</h2>
+              <div id="brief-academic-label" class="text-xs font-medium text-slate-700">-</div>
+              <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
+                <span>ช่วงข้อมูล: <strong id="brief-period-label" class="text-slate-900">-</strong></span>
+                <span>•</span>
+                <span>ออกเอกสารเมื่อ: <strong id="brief-generated-at" class="text-slate-900">-</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-center shrink-0 border border-slate-300 rounded-lg p-1.5 bg-white">
+            <div id="brief-qr-container" class="w-20 h-20 flex items-center justify-center"></div>
+            <div id="brief-doc-id" class="text-[9px] font-mono text-slate-700 mt-1">-</div>
+          </div>
+        </header>
+
+        <!-- 4-Box KPI Summary -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="border border-slate-300 rounded-lg p-3 bg-slate-50">
+            <div class="text-[11px] text-slate-600 font-medium">อัตราความพร้อมปฏิบัติหน้าที่</div>
+            <div id="kpi-brief-readiness" class="text-2xl font-bold text-emerald-700 mt-0.5">0%</div>
+            <div id="kpi-brief-att-detail" class="text-[10px] text-slate-500 mt-0.5">-</div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3 bg-slate-50">
+            <div class="text-[11px] text-slate-600 font-medium">กำลังพล & ยอดลงเวร</div>
+            <div id="kpi-brief-members" class="text-2xl font-bold text-slate-900 mt-0.5">0</div>
+            <div id="kpi-brief-present-detail" class="text-[10px] text-slate-500 mt-0.5">-</div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3 bg-slate-50">
+            <div class="text-[11px] text-slate-600 font-medium">การระงับเหตุ / คดีวินัย</div>
+            <div id="kpi-brief-cases" class="text-2xl font-bold text-amber-700 mt-0.5">0/0</div>
+            <div id="kpi-brief-cases-detail" class="text-[10px] text-slate-500 mt-0.5">-</div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3 bg-slate-50">
+            <div class="text-[11px] text-slate-600 font-medium">ทรัพย์สินสูญหาย (ส่งคืนแล้ว)</div>
+            <div id="kpi-brief-lost" class="text-2xl font-bold text-sky-700 mt-0.5">0/0</div>
+            <div id="kpi-brief-lost-detail" class="text-[10px] text-slate-500 mt-0.5">-</div>
+          </div>
+        </section>
+
+        <!-- 5-Shift Performance Table -->
+        <section class="print-avoid-break space-y-1.5">
+          <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide">1. สรุปประสิทธิภาพการปฏิบัติหน้าที่แยกตามผลัดเวรประจำสัปดาห์</h3>
+          <table class="brief-table w-full border-collapse">
+            <thead>
+              <tr>
+                <th class="text-left">ผลัดเวร</th>
+                <th class="text-left">หัวหน้าเวรรับผิดชอบ</th>
+                <th class="text-center">กำลังพล</th>
+                <th class="text-center">มาปกติ</th>
+                <th class="text-center">สาย</th>
+                <th class="text-center">ลา</th>
+                <th class="text-center">ขาด</th>
+                <th class="text-center">% พร้อมรบ</th>
+              </tr>
+            </thead>
+            <tbody id="brief-shift-tbody"></tbody>
+          </table>
+        </section>
+
+        <!-- Standout & Discipline Highlights -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 print-avoid-break">
+          <div class="border border-slate-300 rounded-lg p-3 space-y-2">
+            <h3 class="text-xs font-bold text-slate-900 border-b border-slate-200 pb-1">2. กำลังพลปฏิบัติหน้าที่ดีเด่น (Top 5 Standout Officers)</h3>
+            <div id="brief-standout-list" class="space-y-1.5 text-xs"></div>
+          </div>
+          <div class="border border-slate-300 rounded-lg p-3 space-y-2">
+            <h3 class="text-xs font-bold text-slate-900 border-b border-slate-200 pb-1">3. การติดตามการลาและวินัยเวร (Discipline Watch)</h3>
+            <div id="brief-discipline-list" class="space-y-1.5 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- Cases & Leave Summary Strip -->
+        <section class="border border-slate-300 rounded-lg p-3 bg-slate-50/70 print-avoid-break space-y-1.5">
+          <h3 class="text-xs font-bold text-slate-900">4. สรุปภาพรวมการลา เหตุการณ์สำคัญ และคลังของหาย</h3>
+          <div id="brief-summary-notes" class="text-[11.5px] text-slate-700 leading-relaxed"></div>
+        </section>
+
+        <!-- Official 3-Party Signature Block -->
+        <footer class="pt-4 print-avoid-break">
+          <div class="grid grid-cols-3 gap-4 text-center text-[11px] text-slate-800">
+            <div class="space-y-7 pt-2">
+              <div class="border-b border-dotted border-slate-500 mx-4 h-6"></div>
+              <div class="space-y-0.5">
+                <div class="font-bold text-slate-950" id="sig-president-name">(................................................)</div>
+                <div id="sig-president-title" class="text-slate-700">ประธานสารวัตรนักเรียน</div>
+                <div id="sig-president-detail" class="text-[10px] text-slate-500">ผู้จัดทำและตรวจสอบรายงาน</div>
+              </div>
+            </div>
+            <div class="space-y-7 pt-2">
+              <div class="border-b border-dotted border-slate-500 mx-4 h-6"></div>
+              <div class="space-y-0.5">
+                <div class="font-bold text-slate-950" id="sig-advisor-name">(................................................)</div>
+                <div id="sig-advisor-title" class="text-slate-700">ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน</div>
+                <div id="sig-advisor-detail" class="text-[10px] text-slate-500">ผู้ตรวจทานและรับรองข้อมูล</div>
+              </div>
+            </div>
+            <div class="space-y-7 pt-2">
+              <div class="border-b border-dotted border-slate-500 mx-4 h-6"></div>
+              <div class="space-y-0.5">
+                <div class="font-bold text-slate-950" id="sig-deputy-name">(................................................)</div>
+                <div id="sig-deputy-title" class="text-slate-700">รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน</div>
+                <div id="sig-deputy-detail" class="text-[10px] text-slate-500">โรงเรียนพระนารายณ์</div>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function updatePresetButtons(activePreset) {
+      document.querySelectorAll('.brief-preset-btn').forEach((btn) => {
+        const isMatch = btn.getAttribute('data-brief-preset') === activePreset;
+        btn.className = isMatch
+          ? 'brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-400 bg-amber-500/20 text-amber-300 transition'
+          : 'brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition';
+      });
+    }
+
+    async function loadBrief(preset = 'month') {
+      const loadingEl = document.getElementById('brief-loading');
+      const contentEl = document.getElementById('brief-content');
+      updatePresetButtons(preset);
+      if (loadingEl) {
+        loadingEl.textContent = '⏳ กำลังรวบรวมข้อมูลรายงานสรุปผู้บริหารจากฐานข้อมูลกลาง...';
+        loadingEl.classList.remove('hidden');
+      }
+      if (contentEl) contentEl.classList.add('hidden');
+
+      try {
+        const res = await fetch(`/api/analytics/executive-brief?preset=${encodeURIComponent(preset)}`);
+        const json = await res.json();
+        if (!json?.success || !json.data) throw new Error(json?.error || 'ไม่สามารถโหลดข้อมูลรายงานได้');
+
+        const d = json.data;
+        document.getElementById('brief-academic-label').textContent = d.period.academicLabel || '-';
+        document.getElementById('brief-period-label').textContent = d.period.startDate
+          ? `${d.period.label} (${d.period.startDate} ถึง ${d.period.endDate})`
+          : d.period.label;
+        document.getElementById('brief-generated-at').textContent = new Date(d.period.generatedAt).toLocaleString('th-TH', {
+          timeZone: 'Asia/Bangkok',
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        }) + ' น.';
+
+        const qrEl = document.getElementById('brief-qr-container');
+        if (qrEl && typeof d.verification?.qrSvg === 'string' && d.verification.qrSvg.trim().startsWith('<svg')) {
+          qrEl.innerHTML = d.verification.qrSvg;
+        }
+        document.getElementById('brief-doc-id').textContent = d.verification?.docId || '-';
+
+        document.getElementById('kpi-brief-readiness').textContent = `${d.summary.readinessRate}%`;
+        document.getElementById('kpi-brief-att-detail').textContent = `เข้าเวรตรงเวลา ${d.summary.totalPresent} / สาย ${d.summary.totalLate} / ขาด ${d.summary.totalAbsent}`;
+        document.getElementById('kpi-brief-members').textContent = `${d.summary.totalMembers} นาย`;
+        document.getElementById('kpi-brief-present-detail').textContent = `บันทึกเข้าเวรรวม ${d.summary.totalAttendance} ครั้ง`;
+        document.getElementById('kpi-brief-cases').textContent = `${d.cases.resolved}/${d.cases.total}`;
+        document.getElementById('kpi-brief-cases-detail').textContent = `ค้างดำเนินการ ${d.cases.pending} คดี`;
+        document.getElementById('kpi-brief-lost').textContent = `${d.lostFound.claimed}/${d.lostFound.total}`;
+        document.getElementById('kpi-brief-lost-detail').textContent = `รอเจ้าของมารับ ${d.lostFound.waiting} ชิ้น`;
+
+        const tbody = document.getElementById('brief-shift-tbody');
+        let totMembers = 0, totP = 0, totL = 0, totLv = 0, totA = 0;
+        const rowsHtml = (d.shiftBreakdown || []).map((s) => {
+          totMembers += s.memberCount;
+          totP += s.present;
+          totL += s.late;
+          totLv += s.leave;
+          totA += s.absent;
+          return `
+            <tr>
+              <td class="font-semibold text-slate-900">${escapeHtml(s.shiftName)} (${escapeHtml(s.shiftCode)})</td>
+              <td class="text-slate-700">${escapeHtml(s.headName)}</td>
+              <td class="text-center font-mono">${s.memberCount}</td>
+              <td class="text-center font-mono text-emerald-700 font-semibold">${s.present}</td>
+              <td class="text-center font-mono text-amber-700">${s.late}</td>
+              <td class="text-center font-mono text-sky-700">${s.leave}</td>
+              <td class="text-center font-mono text-rose-700">${s.absent}</td>
+              <td class="text-center font-mono font-bold">${s.readinessRate}%</td>
+            </tr>
+          `;
+        }).join('');
+        tbody.innerHTML = rowsHtml + `
+          <tr class="bg-slate-100 font-bold">
+            <td colspan="2">รวมทุกผลัดเวรปฏิบัติหน้าที่</td>
+            <td class="text-center font-mono">${totMembers}</td>
+            <td class="text-center font-mono text-emerald-700">${totP}</td>
+            <td class="text-center font-mono text-amber-700">${totL}</td>
+            <td class="text-center font-mono text-sky-700">${totLv}</td>
+            <td class="text-center font-mono text-rose-700">${totA}</td>
+            <td class="text-center font-mono">${d.summary.readinessRate}%</td>
+          </tr>
+        `;
+
+        const standoutEl = document.getElementById('brief-standout-list');
+        if (d.standoutOfficers?.length) {
+          standoutEl.innerHTML = d.standoutOfficers.map((o, idx) => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+              <div class="min-w-0 truncate">
+                <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
+                <span>${escapeHtml(o.name)}</span>
+                <span class="text-[10px] text-slate-500">${escapeHtml(o.class_room || '')}</span>
+              </div>
+              <div class="shrink-0 font-mono text-[11px] font-semibold text-emerald-700">
+                มา ${o.present_count} ครั้ง (${o.onTimeRate}%)
+              </div>
+            </div>
+          `).join('');
+        } else {
+          standoutEl.innerHTML = '<div class="text-slate-500 italic">ยังไม่มีข้อมูลการเข้าเวรในช่วงเวลานี้</div>';
+        }
+
+        const discEl = document.getElementById('brief-discipline-list');
+        if (d.disciplineWatch?.length) {
+          discEl.innerHTML = d.disciplineWatch.map((o, idx) => `
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+              <div class="min-w-0 truncate">
+                <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
+                <span>${escapeHtml(o.name)}</span>
+              </div>
+              <div class="shrink-0 font-mono text-[11px] text-rose-700">
+                ขาด ${o.absent_count} • สาย ${o.late_count} • ลา ${o.leave_count}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          discEl.innerHTML = '<div class="text-emerald-700 font-medium">✅ ไม่พบกำลังพลที่ขาดเวรหรือมาสายในช่วงเวลานี้</div>';
+        }
+
+        const lt = d.leaveTypes || {};
+        const recentCaseSummary = d.cases?.recent?.[0]
+          ? `เหตุการณ์ล่าสุด: ${escapeHtml(d.cases.recent[0].case_id || '-')} (${escapeHtml(d.cases.recent[0].title)})`
+          : 'ยังไม่มีเหตุการณ์ผิดปกติเพิ่มเติม';
+        document.getElementById('brief-summary-notes').innerHTML = `
+          <div>• สถิติการลาจำแนกตามประเภท: ลาป่วย <strong>${lt['ลาป่วย'] || 0}</strong> ครั้ง, ลากิจ <strong>${lt['ลากิจ'] || 0}</strong> ครั้ง, ลากิจกรรม <strong>${lt['ลากิจกรรม'] || 0}</strong> ครั้ง, อื่นๆ <strong>${lt['อื่นๆ'] || 0}</strong> ครั้ง</div>
+          <div>• คดีเหตุการณ์: ทั้งหมด <strong>${d.cases.total}</strong> คดี (ระงับเหตุแล้ว <strong>${d.cases.resolved}</strong> คดี, รอดำเนินการ <strong>${d.cases.pending}</strong> คดี) — ${recentCaseSummary}</div>
+          <div>• คลังทรัพย์สินสูญหาย: รับแจ้งสะสม <strong>${d.lostFound.total}</strong> รายการ (ส่งมอบคืนเจ้าของแล้ว <strong>${d.lostFound.claimed}</strong> รายการ, ค้างรอเจ้าของ <strong>${d.lostFound.waiting}</strong> รายการ)</div>
+        `;
+
+        const sig = d.signatories || {};
+        document.getElementById('sig-president-name').textContent = `(${sig.president?.name || '................................................'})`;
+        document.getElementById('sig-president-title').textContent = sig.president?.title || 'ประธานสารวัตรนักเรียน';
+        document.getElementById('sig-president-detail').textContent = sig.president?.detail || '';
+
+        document.getElementById('sig-advisor-name').textContent = `(${sig.advisor?.name || '................................................'})`;
+        document.getElementById('sig-advisor-title').textContent = sig.advisor?.title || 'ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน';
+        document.getElementById('sig-advisor-detail').textContent = sig.advisor?.detail || '';
+
+        document.getElementById('sig-deputy-name').textContent = `(${sig.deputyDirector?.name || '................................................'})`;
+        document.getElementById('sig-deputy-title').textContent = sig.deputyDirector?.title || 'รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน';
+        document.getElementById('sig-deputy-detail').textContent = sig.deputyDirector?.detail || 'โรงเรียนพระนารายณ์';
+
+        if (loadingEl) loadingEl.classList.add('hidden');
+        if (contentEl) contentEl.classList.remove('hidden');
+      } catch (err) {
+        if (loadingEl) {
+          loadingEl.textContent = `⚠️ ไม่สามารถสร้างรายงานได้: ${err.message}`;
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const initialPreset = new URLSearchParams(window.location.search).get('preset') || 'month';
+      loadBrief(initialPreset);
+    });
+  </script>
+</body>
+</html>

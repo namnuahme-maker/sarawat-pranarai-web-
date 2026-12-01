@@ -1152,6 +1152,8 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
       btn.className = "intake-cat-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-blue-500 bg-blue-950/60 text-blue-200 transition-colors flex items-center gap-1.5";
     }
 
+    let handledDeepLinkItem = false;
+
     // Load Items from Backend
     async function loadItems() {
       try {
@@ -1165,6 +1167,17 @@ CREATE POLICY "Allow write lost_categories" ON public.lost_categories FOR ALL US
           document.getElementById('badge-total-items').textContent = allItems.length;
           document.getElementById('item-count-display').textContent = allItems.length;
           renderItemsShowcase(allItems);
+
+          if (!handledDeepLinkItem) {
+            const deepItemId = new URLSearchParams(window.location.search).get('itemId');
+            if (deepItemId) {
+              const matched = allItems.find((it) => String(it.id) === String(deepItemId) || String(it.item_code) === String(deepItemId));
+              if (matched) {
+                handledDeepLinkItem = true;
+                openQuickViewModal(matched.id);
+              }
+            }
+          }
         }
       } catch (err) {
         console.error('[LOAD ITEMS ERROR]:', err);

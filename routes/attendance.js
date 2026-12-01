@@ -1038,7 +1038,8 @@ app.get('/sheet/:id', async (req, res) => {
 
   return {
     getAttendanceData,
-    saveAttendanceData
+    saveAttendanceData,
+    ATTENDANCE_FALLBACK_ROSTERS
   };
 }
 

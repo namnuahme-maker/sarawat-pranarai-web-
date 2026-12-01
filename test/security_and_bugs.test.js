@@ -417,3 +417,408 @@ test('Bottom-left OS version slide badge, version.json, and public /api/system/v
   const landingHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'landing.html'), 'utf8');
   assert.ok(landingHtml.includes('v2.7.0'), 'landing.html must show v2.7.0');
 });
+
+function createIntelMockSupabase(tables = {}) {
+  const makeChain = (tableName) => {
+    const filters = [];
+    let lim = null;
+    const applyRows = () => {
+      let rows = Array.isArray(tables[tableName]) ? tables[tableName].map((r) => ({ ...r })) : [];
+      for (const [col, op, val] of filters) {
+        if (op === 'eq') rows = rows.filter((r) => String(r[col] ?? '') === String(val ?? ''));
+        else if (op === 'neq') rows = rows.filter((r) => String(r[col] ?? '') !== String(val ?? ''));
+        else if (op === 'in') rows = rows.filter((r) => Array.isArray(val) && val.includes(r[col]));
+        else if (op === 'gte') rows = rows.filter((r) => String(r[col] ?? '') >= String(val ?? ''));
+        else if (op === 'lte') rows = rows.filter((r) => String(r[col] ?? '') <= String(val ?? ''));
+      }
+      if (lim !== null) rows = rows.slice(0, lim);
+      return rows;
+    };
+    const chain = {
+      select: () => chain,
+      eq: (k, v) => { filters.push([k, 'eq', v]); return chain; },
+      neq: (k, v) => { filters.push([k, 'neq', v]); return chain; },
+      in: (k, v) => { filters.push([k, 'in', v]); return chain; },
+      gte: (k, v) => { filters.push([k, 'gte', v]); return chain; },
+      lte: (k, v) => { filters.push([k, 'lte', v]); return chain; },
+      order: () => chain,
+      limit: (n) => { lim = n; return chain; },
+      maybeSingle: async () => {
+        const rows = applyRows();
+        return { data: rows[0] || null, error: null };
+      },
+      single: async () => {
+        const rows = applyRows();
+        return { data: rows[0] || null, error: rows[0] ? null : { message: 'Not found' } };
+      },
+      then: (res, rej) => Promise.resolve({ data: applyRows(), error: null }).then(res, rej)
+    };
+    return chain;
+  };
+  return { from: (t) => makeChain(t) };
+}
+
+function httpJson({ port, reqPath, headers = {} }) {
+  const http = require('http');
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: reqPath,
+      method: 'GET',
+      headers: { Host: 'sarawat-promax.onrender.com', ...headers }
+    }, (r) => {
+      let raw = '';
+      r.on('data', (c) => { raw += c; });
+      r.on('end', () => {
+        let body = {};
+        try { body = JSON.parse(raw || '{}'); } catch (e) {}
+        resolve({ status: r.statusCode, body });
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('Officer Service Dossier: GET /api/members/:id/dossier + #card-modal service tab & ?memberId bugfix', async () => {
+  const express = require('express');
+  const http = require('http');
+  const core = require(WEB_SHARED_PATH);
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerMemberRoutes } = require('../routes/members');
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevPort = process.env.PORT;
+  process.env.NODE_ENV = 'production';
+  process.env.PORT = '10001';
+
+  const mockSupabase = createIntelMockSupabase({
+    members: [
+      {
+        id: 'm-1',
+        first_name: 'สมชาย',
+        last_name: 'สายตรวจ',
+        nickname: 'เอ',
+        duty_id: 'TS1',
+        duty_day: 'ThS',
+        grade_class: 'ม.5/1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+        phone_number: '0812345678',
+        discord_id: 'u-other'
+      }
+    ],
+    attendance_records: [
+      { id: 'a1', member_id: 'm-1', duty_id: 'TS1', duty_date: '2026-12-01', status: 'PRESENT', created_at: '2026-12-01T07:30:00Z' },
+      { id: 'a2', member_id: 'm-1', duty_id: 'TS1', duty_date: '2026-11-30', status: 'PRESENT', created_at: '2026-11-30T07:30:00Z' },
+      { id: 'a3', member_id: 'm-1', duty_id: 'TS1', duty_date: '2026-11-29', status: 'PRESENT', created_at: '2026-11-29T07:30:00Z' },
+      { id: 'a4', member_id: 'm-1', duty_id: 'TS1', duty_date: '2026-11-28', status: 'PRESENT', created_at: '2026-11-28T07:30:00Z' },
+      { id: 'a5', member_id: 'm-1', duty_id: 'TS1', duty_date: '2026-11-27', status: 'PRESENT', created_at: '2026-11-27T07:30:00Z' }
+    ],
+    leave_requests: [],
+    cases: [
+      { id: 'c1', case_id: 'CASE-001', assigned_officer_id: 'm-1', status: 'RESOLVED', category: 'ระเบียบเครื่องแต่งกาย', incident_date_time: '2026-11-30T09:00:00Z' },
+      { id: 'c2', case_id: 'CASE-002', assigned_officer_id: 'm-1', status: 'RESOLVED', category: 'ทะเลาะวิวาท', incident_date_time: '2026-11-28T12:00:00Z' },
+      { id: 'c3', case_id: 'CASE-003', assigned_officer_id: 'm-1', status: 'RESOLVED', category: 'สูบบุหรี่ไฟฟ้า', incident_date_time: '2026-11-25T15:00:00Z' }
+    ],
+    lost_items: [
+      { id: 'l1', item_code: 'LF-001', title: 'กระเป๋าสตางค์', finder_duty_id: 'TS1', status: 'CLAIMED', created_at: '2026-11-29T10:00:00Z' },
+      { id: 'l2', item_code: 'LF-002', title: 'กุญแจรถ', officer_duty_id: 'TS1', status: 'WAITING_OWNER', created_at: '2026-11-26T10:00:00Z' },
+      { id: 'l3', item_code: 'LF-003', title: 'บัตรนักเรียน', recorded_by: 'TS1 สมชาย', status: 'CLAIMED', created_at: '2026-11-24T10:00:00Z' }
+    ],
+    dispatch_logs: [
+      { id: 'd1', title: 'คำสั่งตรวจตรา', sender_id: 'u-other', created_at: '2026-12-01T08:00:00Z' }
+    ],
+    shift_leadership: []
+  });
+
+  const testApp = express();
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  auth.registerAuthRoutes(testApp);
+  registerMemberRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: () => {},
+    uploadToGoogleDrive: async () => ({}),
+    webRoot: WEB_ROOT,
+    getAttendanceData: () => ({ sessions: [], records: [] }),
+    getCasesCache: () => [],
+    getLostFoundData: () => ({ items: [], claims: [] }),
+    getDispatchLogsFromCache: () => []
+  });
+
+  const memberToken = core.signAuthToken({
+    id: 'u-member',
+    username: 'MemberUser',
+    role: 'MEMBER',
+    isAdmin: false,
+    isLeader: false,
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+
+  const srv = http.createServer(testApp);
+  await new Promise((resolve) => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    const unauth = await httpJson({ port, reqPath: '/api/members/m-1/dossier' });
+    assert.equal(unauth.status, 401, 'Unauthenticated /api/members/:id/dossier must return 401');
+
+    const res = await httpJson({
+      port,
+      reqPath: '/api/members/m-1/dossier',
+      headers: { Authorization: `Bearer ${memberToken}` }
+    });
+    assert.equal(res.status, 200, `Expected 200 for dossier, got ${res.status}`);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.data.member.phone_number, '081-xxx-xxxx', 'Phone must be masked for non-leader non-self');
+    assert.equal(res.body.data.stats.present, 5);
+    assert.equal(res.body.data.stats.streak, 5);
+    assert.equal(res.body.data.stats.onTimeRate, 100);
+    assert.equal(res.body.data.stats.casesResolved, 3);
+    assert.equal(res.body.data.stats.lostHandled, 3);
+    const medalIds = res.body.data.medals.map((m) => m.id);
+    assert.ok(medalIds.includes('iron-guard'), 'Must earn iron-guard medal');
+    assert.ok(medalIds.includes('case-closer'), 'Must earn case-closer medal');
+    assert.ok(medalIds.includes('eagle-eye'), 'Must earn eagle-eye medal');
+    assert.ok(Array.isArray(res.body.data.timeline) && res.body.data.timeline.length > 0, 'Must include sorted timeline');
+    for (let i = 1; i < res.body.data.timeline.length; i++) {
+      const prevTs = new Date(res.body.data.timeline[i - 1].date || 0).getTime();
+      const currTs = new Date(res.body.data.timeline[i].date || 0).getTime();
+      assert.ok(prevTs >= currTs, 'Timeline must be sorted newest-first');
+    }
+
+    const notFound = await httpJson({
+      port,
+      reqPath: '/api/members/non-existent/dossier',
+      headers: { Authorization: `Bearer ${memberToken}` }
+    });
+    assert.equal(notFound.status, 404, 'Unknown member dossier must return 404');
+  } finally {
+    srv.close();
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevPort === undefined) delete process.env.PORT;
+    else process.env.PORT = prevPort;
+  }
+
+  const indexHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'index.html'), 'utf8');
+  for (const marker of ['dossier-tab-info', 'dossier-tab-service', 'dossier-service-panel', 'switchDossierTab', '/dossier']) {
+    assert.ok(indexHtml.includes(marker), `index.html must include ${marker}`);
+  }
+  const paramIdx = indexHtml.indexOf("urlParams.get('edit') === 'self' || urlParams.get('memberId')");
+  assert.notEqual(paramIdx, -1, 'index.html must handle ?memberId deep-link');
+  const paramSlice = indexHtml.slice(paramIdx, paramIdx + 550);
+  const editModeCallIdx = paramSlice.indexOf('toggleMemberEditMode(true)');
+  assert.notEqual(editModeCallIdx, -1);
+  assert.ok(
+    paramSlice.slice(0, editModeCallIdx).includes("urlParams.get('edit') === 'self'"),
+    '?memberId= must NOT unconditionally force toggleMemberEditMode(true); guard with edit === self'
+  );
+});
+
+test('Police MDT Global Search: GET /api/search + native <dialog closedby="any"> mdt-search.js & header trigger', async () => {
+  const express = require('express');
+  const http = require('http');
+  const core = require(WEB_SHARED_PATH);
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerSearchRoutes } = require('../routes/search');
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevPort = process.env.PORT;
+  process.env.NODE_ENV = 'production';
+  process.env.PORT = '10001';
+
+  const mockSupabase = createIntelMockSupabase({
+    members: [
+      {
+        id: 'm-1',
+        first_name: 'สมชาย',
+        last_name: 'สายตรวจ',
+        nickname: 'เอ',
+        duty_id: 'TS1',
+        duty_day: 'ThS',
+        grade_class: 'ม.5/1',
+        role: 'MEMBER',
+        status: 'ACTIVE',
+        phone_number: '0812345678',
+        profile_image_url: ''
+      }
+    ],
+    cases: [
+      { id: 'c1', case_id: 'CASE-TS1', title: 'เหตุหน้าเสาธง', category: 'TS1 ตรวจพบ', description: 'ตรวจตรา', location: 'โดม', status: 'PENDING', incident_date_time: '2026-12-01T08:00:00Z' }
+    ],
+    lost_items: [
+      { id: 'l1', item_code: 'LF-TS1', title: 'กระเป๋า TS1', category: 'กระเป๋า', location_found: 'อาคาร 2', status: 'WAITING_OWNER', created_at: '2026-12-01T09:00:00Z' }
+    ],
+    dispatch_logs: [
+      { id: 'd1', title: 'คำสั่ง TS1 ประจำจุด', final_text: 'ตรวจพื้นที่ประตู 1', target_shift: 'ThS', urgency: 'HIGH', created_at: '2026-12-01T07:00:00Z' }
+    ]
+  });
+
+  const testApp = express();
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  auth.registerAuthRoutes(testApp);
+  registerSearchRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    getCasesCache: () => [],
+    getLostFoundData: () => ({ items: [] }),
+    getDispatchLogsFromCache: () => []
+  });
+
+  const token = core.signAuthToken({
+    id: 'u-member',
+    username: 'MemberUser',
+    role: 'MEMBER',
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+
+  const srv = http.createServer(testApp);
+  await new Promise((resolve) => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    const unauth = await httpJson({ port, reqPath: '/api/search?q=TS1' });
+    assert.equal(unauth.status, 401, 'Unauthenticated /api/search must return 401');
+
+    const res = await httpJson({
+      port,
+      reqPath: '/api/search?q=TS1',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.results.members.length, 1);
+    assert.equal(res.body.results.cases.length, 1);
+    assert.equal(res.body.results.lostItems.length, 1);
+    assert.equal(res.body.results.dispatches.length, 1);
+    assert.equal('phone_number' in res.body.results.members[0], false, '/api/search must NEVER leak phone_number');
+
+    const emptyRes = await httpJson({
+      port,
+      reqPath: '/api/search?q=',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(emptyRes.status, 200);
+    assert.equal(emptyRes.body.counts.total, 0);
+  } finally {
+    srv.close();
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevPort === undefined) delete process.env.PORT;
+    else process.env.PORT = prevPort;
+  }
+
+  const mdtJsPath = path.join(WEB_ROOT, 'public', 'assets', 'js', 'mdt-search.js');
+  assert.ok(fs.existsSync(mdtJsPath), 'web/public/assets/js/mdt-search.js must exist');
+  const mdtCode = fs.readFileSync(mdtJsPath, 'utf8');
+  for (const required of [
+    'sarawat-mdt-search-dialog',
+    'closedby="any"',
+    'showModal()',
+    'overscroll-behavior: contain',
+    '::backdrop',
+    'HTMLDialogElement.prototype'
+  ]) {
+    assert.ok(mdtCode.includes(required), `mdt-search.js must include ${required}`);
+  }
+  assert.equal(mdtCode.includes('role="dialog"'), false, 'Native <dialog> must NOT add role="dialog"');
+  assert.equal(mdtCode.includes('aria-modal'), false, 'Native <dialog> must NOT add aria-modal');
+  assert.equal(/key\s*===\s*['"]Escape['"][\s\S]{0,80}\.close\s*\(/.test(mdtCode), false, 'Must NOT manually handle Escape to close modal <dialog>');
+
+  const globalLayout = fs.readFileSync(path.join(WEB_ROOT, 'public', 'assets', 'js', 'global-layout.js'), 'utf8');
+  for (const snippet of ['btn-mdt-search', 'mdt-search.js', '/executive-brief']) {
+    assert.ok(globalLayout.includes(snippet), `global-layout.js must include ${snippet}`);
+  }
+});
+
+test('Executive Brief 1-Click Report: GET /api/analytics/executive-brief + /executive-brief A4 HTML', async () => {
+  const express = require('express');
+  const http = require('http');
+  const core = require(WEB_SHARED_PATH);
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerAnalyticsRoutes } = require('../routes/analytics');
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevPort = process.env.PORT;
+  process.env.NODE_ENV = 'production';
+  process.env.PORT = '10001';
+
+  const mockSupabase = createIntelMockSupabase({
+    members: [
+      { id: 'p1', first_name: 'ณิชกานต์', last_name: 'คำไชย', nickname: 'น้ำเหนือ', duty_id: 'TS1', duty_day: 'ThS', grade_class: 'ม.5/7', role: 'PRESIDENT', status: 'ACTIVE' },
+      { id: 't1', first_name: 'อาจารย์วิชัย', last_name: 'ที่ปรึกษา', nickname: 'วิชัย', duty_id: null, duty_day: 'ALL', role: 'TEACHER', shift_role: 'TEACHER', status: 'ACTIVE' }
+    ],
+    attendance_records: [
+      { id: 'a1', duty_id: 'TS1', shift_code: 'M', duty_date: '2026-12-01', status: 'PRESENT' }
+    ],
+    leave_requests: [],
+    cases: [],
+    lost_items: [],
+    shift_leadership: []
+  });
+
+  const testApp = express();
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  auth.registerAuthRoutes(testApp);
+  registerAnalyticsRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    getAttendanceData: () => ({ sessions: [], records: [] }),
+    getCasesCache: () => [],
+    getLostFoundData: () => ({ items: [] }),
+    getAcademicPeriod: () => ({ fullLabel: 'ภาคเรียนที่ 2 / ปีการศึกษา 2569 • ประจำไตรมาสที่ 1 (12 สัปดาห์)' }),
+    fallbackRosters: {}
+  });
+
+  const token = core.signAuthToken({
+    id: 'u-member',
+    username: 'MemberUser',
+    role: 'MEMBER',
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+
+  const srv = http.createServer(testApp);
+  await new Promise((resolve) => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    const unauth = await httpJson({ port, reqPath: '/api/analytics/executive-brief' });
+    assert.equal(unauth.status, 401, 'Unauthenticated /api/analytics/executive-brief must return 401');
+
+    const res = await httpJson({
+      port,
+      reqPath: '/api/analytics/executive-brief?preset=month',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.success, true);
+    assert.equal(res.body.data.period.preset, 'month');
+    assert.equal(res.body.data.shiftBreakdown.length, 5);
+    assert.ok(Array.isArray(res.body.data.standoutOfficers));
+    assert.ok(Array.isArray(res.body.data.disciplineWatch));
+    assert.ok(res.body.data.signatories.president);
+    assert.ok(res.body.data.signatories.advisor);
+    assert.ok(res.body.data.signatories.deputyDirector);
+    assert.ok(res.body.data.verification.qrSvg.includes('<svg'));
+  } finally {
+    srv.close();
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevPort === undefined) delete process.env.PORT;
+    else process.env.PORT = prevPort;
+  }
+
+  const briefHtmlPath = path.join(WEB_ROOT, 'public', 'executive-brief.html');
+  assert.ok(fs.existsSync(briefHtmlPath), 'web/public/executive-brief.html must exist');
+  const briefHtml = fs.readFileSync(briefHtmlPath, 'utf8');
+  for (const marker of ['@page', 'A4', 'school_emblem.png', 'window.print()', 'ประธานสารวัตร', 'ครูที่ปรึกษา', 'รองผู้อำนวยการ', '/api/analytics/executive-brief']) {
+    assert.ok(briefHtml.includes(marker), `executive-brief.html must include ${marker}`);
+  }
+
+  const serverCode = fs.readFileSync(path.join(WEB_ROOT, 'server.js'), 'utf8');
+  assert.ok(serverCode.includes('registerSearchRoutes'), 'server.js must mount registerSearchRoutes');
+  assert.ok(serverCode.includes('/executive-brief'), 'server.js must serve /executive-brief');
+
+  const analyticsHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'analytics.html'), 'utf8');
+  assert.ok(analyticsHtml.includes('/executive-brief'), 'analytics.html must link to /executive-brief');
+});
