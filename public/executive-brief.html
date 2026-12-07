@@ -84,6 +84,7 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#02050a] text-slate-200">
+  <header id="sarawat-global-header"></header>
 
   <!-- Toolbar (Screen Only) -->
   <section class="no-print max-w-5xl w-full mx-auto px-4 pt-4">
@@ -238,6 +239,11 @@
   </main>
 
   <script>
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
     function escapeHtml(val) {
       return String(val ?? '')
         .replace(/&/g, '&amp;')
@@ -272,30 +278,30 @@
         if (!json?.success || !json.data) throw new Error(json?.error || 'ไม่สามารถโหลดข้อมูลรายงานได้');
 
         const d = json.data;
-        document.getElementById('brief-academic-label').textContent = d.period.academicLabel || '-';
-        document.getElementById('brief-period-label').textContent = d.period.startDate
+        setText('brief-academic-label', d.period.academicLabel || '-');
+        setText('brief-period-label', d.period.startDate
           ? `${d.period.label} (${d.period.startDate} ถึง ${d.period.endDate})`
-          : d.period.label;
-        document.getElementById('brief-generated-at').textContent = new Date(d.period.generatedAt).toLocaleString('th-TH', {
+          : d.period.label);
+        setText('brief-generated-at', new Date(d.period.generatedAt).toLocaleString('th-TH', {
           timeZone: 'Asia/Bangkok',
           dateStyle: 'medium',
           timeStyle: 'short'
-        }) + ' น.';
+        }) + ' น.');
 
         const qrEl = document.getElementById('brief-qr-container');
         if (qrEl && typeof d.verification?.qrSvg === 'string' && d.verification.qrSvg.trim().startsWith('<svg')) {
           qrEl.innerHTML = d.verification.qrSvg;
         }
-        document.getElementById('brief-doc-id').textContent = d.verification?.docId || '-';
+        setText('brief-doc-id', d.verification?.docId || '-');
 
-        document.getElementById('kpi-brief-readiness').textContent = `${d.summary.readinessRate}%`;
-        document.getElementById('kpi-brief-att-detail').textContent = `เข้าเวรตรงเวลา ${d.summary.totalPresent} / สาย ${d.summary.totalLate} / ขาด ${d.summary.totalAbsent}`;
-        document.getElementById('kpi-brief-members').textContent = `${d.summary.totalMembers} นาย`;
-        document.getElementById('kpi-brief-present-detail').textContent = `บันทึกเข้าเวรรวม ${d.summary.totalAttendance} ครั้ง`;
-        document.getElementById('kpi-brief-cases').textContent = `${d.cases.resolved}/${d.cases.total}`;
-        document.getElementById('kpi-brief-cases-detail').textContent = `ค้างดำเนินการ ${d.cases.pending} คดี`;
-        document.getElementById('kpi-brief-lost').textContent = `${d.lostFound.claimed}/${d.lostFound.total}`;
-        document.getElementById('kpi-brief-lost-detail').textContent = `รอเจ้าของมารับ ${d.lostFound.waiting} ชิ้น`;
+        setText('kpi-brief-readiness', `${d.summary.readinessRate}%`);
+        setText('kpi-brief-att-detail', `เข้าเวรตรงเวลา ${d.summary.totalPresent} / สาย ${d.summary.totalLate} / ขาด ${d.summary.totalAbsent}`);
+        setText('kpi-brief-members', `${d.summary.totalMembers} นาย`);
+        setText('kpi-brief-present-detail', `บันทึกเข้าเวรรวม ${d.summary.totalAttendance} ครั้ง`);
+        setText('kpi-brief-cases', `${d.cases.resolved}/${d.cases.total}`);
+        setText('kpi-brief-cases-detail', `ค้างดำเนินการ ${d.cases.pending} คดี`);
+        setText('kpi-brief-lost', `${d.lostFound.claimed}/${d.lostFound.total}`);
+        setText('kpi-brief-lost-detail', `รอเจ้าของมารับ ${d.lostFound.waiting} ชิ้น`);
 
         const tbody = document.getElementById('brief-shift-tbody');
         let totMembers = 0, totP = 0, totL = 0, totLv = 0, totA = 0;
@@ -318,75 +324,84 @@
             </tr>
           `;
         }).join('');
-        tbody.innerHTML = rowsHtml + `
-          <tr class="bg-slate-100 font-bold">
-            <td colspan="2">รวมทุกผลัดเวรปฏิบัติหน้าที่</td>
-            <td class="text-center font-mono">${totMembers}</td>
-            <td class="text-center font-mono text-emerald-700">${totP}</td>
-            <td class="text-center font-mono text-amber-700">${totL}</td>
-            <td class="text-center font-mono text-sky-700">${totLv}</td>
-            <td class="text-center font-mono text-rose-700">${totA}</td>
-            <td class="text-center font-mono">${d.summary.readinessRate}%</td>
-          </tr>
-        `;
+        if (tbody) {
+          tbody.innerHTML = rowsHtml + `
+            <tr class="bg-slate-100 font-bold">
+              <td colspan="2">รวมทุกผลัดเวรปฏิบัติหน้าที่</td>
+              <td class="text-center font-mono">${totMembers}</td>
+              <td class="text-center font-mono text-emerald-700">${totP}</td>
+              <td class="text-center font-mono text-amber-700">${totL}</td>
+              <td class="text-center font-mono text-sky-700">${totLv}</td>
+              <td class="text-center font-mono text-rose-700">${totA}</td>
+              <td class="text-center font-mono">${d.summary.readinessRate}%</td>
+            </tr>
+          `;
+        }
 
         const standoutEl = document.getElementById('brief-standout-list');
-        if (d.standoutOfficers?.length) {
-          standoutEl.innerHTML = d.standoutOfficers.map((o, idx) => `
-            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
-              <div class="min-w-0 truncate">
-                <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
-                <span>${escapeHtml(o.name)}</span>
-                <span class="text-[10px] text-slate-500">${escapeHtml(o.class_room || '')}</span>
+        if (standoutEl) {
+          if (d.standoutOfficers?.length) {
+            standoutEl.innerHTML = d.standoutOfficers.map((o, idx) => `
+              <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+                <div class="min-w-0 truncate">
+                  <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
+                  <span>${escapeHtml(o.name)}</span>
+                  <span class="text-[10px] text-slate-500">${escapeHtml(o.class_room || '')}</span>
+                </div>
+                <div class="shrink-0 font-mono text-[11px] font-semibold text-emerald-700">
+                  มา ${o.present_count} ครั้ง (${o.onTimeRate}%)
+                </div>
               </div>
-              <div class="shrink-0 font-mono text-[11px] font-semibold text-emerald-700">
-                มา ${o.present_count} ครั้ง (${o.onTimeRate}%)
-              </div>
-            </div>
-          `).join('');
-        } else {
-          standoutEl.innerHTML = '<div class="text-slate-500 italic">ยังไม่มีข้อมูลการเข้าเวรในช่วงเวลานี้</div>';
+            `).join('');
+          } else {
+            standoutEl.innerHTML = '<div class="text-slate-500 italic">ยังไม่มีข้อมูลการเข้าเวรในช่วงเวลานี้</div>';
+          }
         }
 
         const discEl = document.getElementById('brief-discipline-list');
-        if (d.disciplineWatch?.length) {
-          discEl.innerHTML = d.disciplineWatch.map((o, idx) => `
-            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
-              <div class="min-w-0 truncate">
-                <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
-                <span>${escapeHtml(o.name)}</span>
+        if (discEl) {
+          if (d.disciplineWatch?.length) {
+            discEl.innerHTML = d.disciplineWatch.map((o, idx) => `
+              <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0">
+                <div class="min-w-0 truncate">
+                  <span class="font-bold text-slate-900">${idx + 1}. [${escapeHtml(o.duty_id)}]</span>
+                  <span>${escapeHtml(o.name)}</span>
+                </div>
+                <div class="shrink-0 font-mono text-[11px] text-rose-700">
+                  ขาด ${o.absent_count} • สาย ${o.late_count} • ลา ${o.leave_count}
+                </div>
               </div>
-              <div class="shrink-0 font-mono text-[11px] text-rose-700">
-                ขาด ${o.absent_count} • สาย ${o.late_count} • ลา ${o.leave_count}
-              </div>
-            </div>
-          `).join('');
-        } else {
-          discEl.innerHTML = '<div class="text-emerald-700 font-medium">✅ ไม่พบกำลังพลที่ขาดเวรหรือมาสายในช่วงเวลานี้</div>';
+            `).join('');
+          } else {
+            discEl.innerHTML = '<div class="text-emerald-700 font-medium">✅ ไม่พบกำลังพลที่ขาดเวรหรือมาสายในช่วงเวลานี้</div>';
+          }
         }
 
         const lt = d.leaveTypes || {};
         const recentCaseSummary = d.cases?.recent?.[0]
           ? `เหตุการณ์ล่าสุด: ${escapeHtml(d.cases.recent[0].case_id || '-')} (${escapeHtml(d.cases.recent[0].title)})`
           : 'ยังไม่มีเหตุการณ์ผิดปกติเพิ่มเติม';
-        document.getElementById('brief-summary-notes').innerHTML = `
-          <div>• สถิติการลาจำแนกตามประเภท: ลาป่วย <strong>${lt['ลาป่วย'] || 0}</strong> ครั้ง, ลากิจ <strong>${lt['ลากิจ'] || 0}</strong> ครั้ง, ลากิจกรรม <strong>${lt['ลากิจกรรม'] || 0}</strong> ครั้ง, อื่นๆ <strong>${lt['อื่นๆ'] || 0}</strong> ครั้ง</div>
-          <div>• คดีเหตุการณ์: ทั้งหมด <strong>${d.cases.total}</strong> คดี (ระงับเหตุแล้ว <strong>${d.cases.resolved}</strong> คดี, รอดำเนินการ <strong>${d.cases.pending}</strong> คดี) — ${recentCaseSummary}</div>
-          <div>• คลังทรัพย์สินสูญหาย: รับแจ้งสะสม <strong>${d.lostFound.total}</strong> รายการ (ส่งมอบคืนเจ้าของแล้ว <strong>${d.lostFound.claimed}</strong> รายการ, ค้างรอเจ้าของ <strong>${d.lostFound.waiting}</strong> รายการ)</div>
-        `;
+        const summaryNotesEl = document.getElementById('brief-summary-notes');
+        if (summaryNotesEl) {
+          summaryNotesEl.innerHTML = `
+            <div>• สถิติการลาจำแนกตามประเภท: ลาป่วย <strong>${lt['ลาป่วย'] || 0}</strong> ครั้ง, ลากิจ <strong>${lt['ลากิจ'] || 0}</strong> ครั้ง, ลากิจกรรม <strong>${lt['ลากิจกรรม'] || 0}</strong> ครั้ง, อื่นๆ <strong>${lt['อื่นๆ'] || 0}</strong> ครั้ง</div>
+            <div>• คดีเหตุการณ์: ทั้งหมด <strong>${d.cases.total}</strong> คดี (ระงับเหตุแล้ว <strong>${d.cases.resolved}</strong> คดี, รอดำเนินการ <strong>${d.cases.pending}</strong> คดี) — ${recentCaseSummary}</div>
+            <div>• คลังทรัพย์สินสูญหาย: รับแจ้งสะสม <strong>${d.lostFound.total}</strong> รายการ (ส่งมอบคืนเจ้าของแล้ว <strong>${d.lostFound.claimed}</strong> รายการ, ค้างรอเจ้าของ <strong>${d.lostFound.waiting}</strong> รายการ)</div>
+          `;
+        }
 
         const sig = d.signatories || {};
-        document.getElementById('sig-president-name').textContent = `(${sig.president?.name || '................................................'})`;
-        document.getElementById('sig-president-title').textContent = sig.president?.title || 'ประธานสารวัตรนักเรียน';
-        document.getElementById('sig-president-detail').textContent = sig.president?.detail || '';
+        setText('sig-president-name', `(${sig.president?.name || '................................................'})`);
+        setText('sig-president-title', sig.president?.title || 'ประธานสารวัตรนักเรียน');
+        setText('sig-president-detail', sig.president?.detail || '');
 
-        document.getElementById('sig-advisor-name').textContent = `(${sig.advisor?.name || '................................................'})`;
-        document.getElementById('sig-advisor-title').textContent = sig.advisor?.title || 'ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน';
-        document.getElementById('sig-advisor-detail').textContent = sig.advisor?.detail || '';
+        setText('sig-advisor-name', `(${sig.advisor?.name || '................................................'})`);
+        setText('sig-advisor-title', sig.advisor?.title || 'ครูที่ปรึกษาฝ่ายสารวัตรนักเรียน');
+        setText('sig-advisor-detail', sig.advisor?.detail || '');
 
-        document.getElementById('sig-deputy-name').textContent = `(${sig.deputyDirector?.name || '................................................'})`;
-        document.getElementById('sig-deputy-title').textContent = sig.deputyDirector?.title || 'รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน';
-        document.getElementById('sig-deputy-detail').textContent = sig.deputyDirector?.detail || 'โรงเรียนพระนารายณ์';
+        setText('sig-deputy-name', `(${sig.deputyDirector?.name || '................................................'})`);
+        setText('sig-deputy-title', sig.deputyDirector?.title || 'รองผู้อำนวยการกลุ่มบริหารกิจการนักเรียน');
+        setText('sig-deputy-detail', sig.deputyDirector?.detail || 'โรงเรียนพระนารายณ์');
 
         if (loadingEl) loadingEl.classList.add('hidden');
         if (contentEl) contentEl.classList.remove('hidden');

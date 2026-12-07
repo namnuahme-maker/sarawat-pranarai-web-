@@ -811,9 +811,15 @@ test('Executive Brief 1-Click Report: GET /api/analytics/executive-brief + /exec
   const briefHtmlPath = path.join(WEB_ROOT, 'public', 'executive-brief.html');
   assert.ok(fs.existsSync(briefHtmlPath), 'web/public/executive-brief.html must exist');
   const briefHtml = fs.readFileSync(briefHtmlPath, 'utf8');
-  for (const marker of ['@page', 'A4', 'school_emblem.png', 'window.print()', 'ประธานสารวัตร', 'ครูที่ปรึกษา', 'รองผู้อำนวยการ', '/api/analytics/executive-brief']) {
+  for (const marker of ['@page', 'A4', 'school_emblem.png', 'window.print()', 'ประธานสารวัตร', 'ครูที่ปรึกษา', 'รองผู้อำนวยการ', '/api/analytics/executive-brief', '<header id="sarawat-global-header"></header>', 'function setText(']) {
     assert.ok(briefHtml.includes(marker), `executive-brief.html must include ${marker}`);
   }
+
+  const layoutJs = fs.readFileSync(path.join(WEB_ROOT, 'public', 'assets', 'js', 'global-layout.js'), 'utf8');
+  assert.equal(layoutJs.includes("document.querySelector('header')"), false, 'mountGlobalHeader must not clobber nested <header> tags');
+  assert.ok(layoutJs.includes("document.getElementById('sarawat-global-header') || document.querySelector('body > header')"), 'mountGlobalHeader must target body > header');
+  assert.equal(layoutJs.includes('toast.classList.add(borderClass)'), false, 'SarawatUI.toast must split space-separated classes');
+  assert.ok(layoutJs.includes('...borderClass.split'), 'SarawatUI.toast must spread borderClass tokens');
 
   const serverCode = fs.readFileSync(path.join(WEB_ROOT, 'server.js'), 'utf8');
   assert.ok(serverCode.includes('registerSearchRoutes'), 'server.js must mount registerSearchRoutes');

@@ -271,7 +271,7 @@
 
   // Mount Header to Document
   function mountGlobalHeader() {
-    const existingHeader = document.querySelector('header');
+    const existingHeader = document.getElementById('sarawat-global-header') || document.querySelector('body > header');
     const headerHTML = renderHeaderHTML();
 
     if (existingHeader) {
@@ -562,7 +562,7 @@
         borderClass = 'border-amber-500/50 text-amber-300';
       }
 
-      toast.classList.add(borderClass);
+      toast.classList.add(...borderClass.split(/\s+/).filter(Boolean));
       toast.innerHTML = `<span class="text-base">${icon}</span><span class="flex-1">${message}</span>`;
       container.appendChild(toast);
 
