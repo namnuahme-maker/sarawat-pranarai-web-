@@ -3,6 +3,8 @@ const {
   verifyAuthToken,
   signAuthToken,
   sanitizeRedirectPath,
+  canonicalDutyDay,
+  baseDutyDay,
   ROLE_IDS,
   getHeadAndDeputyRoleIds
 } = require('../lib/shared_core');

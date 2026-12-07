@@ -3,6 +3,7 @@ const path = require('path');
 const {
   canonicalDutyDay,
   baseDutyDay,
+  expandDutyDayAliases,
   canonicalDutyId,
   getBotServiceUrl,
   ROLE_IDS,
@@ -148,7 +149,8 @@ app.get('/api/leaves', async (req, res) => {
     if (error) throw error;
     res.json({ success: true, data: data || [] });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[API] GET /api/members error:', err);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -553,7 +555,8 @@ app.get('/api/members', async (req, res) => {
       }))
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[API] GET /api/members error:', err);
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

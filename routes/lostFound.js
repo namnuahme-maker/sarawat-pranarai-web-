@@ -1,6 +1,11 @@
 const fs = require('fs');
 const path = require('path');
-const { getBotServiceUrl } = require('../lib/shared_core');
+const {
+  getBotServiceUrl,
+  canonicalDutyDay,
+  baseDutyDay,
+  canonicalDutyId
+} = require('../lib/shared_core');
 
 function registerLostFoundRoutes(app, {
   supabase,

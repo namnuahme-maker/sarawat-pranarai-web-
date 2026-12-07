@@ -822,3 +822,140 @@ test('Executive Brief 1-Click Report: GET /api/analytics/executive-brief + /exec
   const analyticsHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'analytics.html'), 'utf8');
   assert.ok(analyticsHtml.includes('/executive-brief'), 'analytics.html must link to /executive-brief');
 });
+
+test('Regression: modularized web routes and auth import all required shared_core & crypto symbols and handle retries', async () => {
+  const express = require('express');
+  const http = require('http');
+  const core = require(WEB_SHARED_PATH);
+  const { createAuthMiddleware } = require('../middleware/auth');
+  const { registerMemberRoutes } = require('../routes/members');
+  const { registerAttendanceRoutes } = require('../routes/attendance');
+  const { registerLostFoundRoutes } = require('../routes/lostFound');
+  const { registerDispatchRoutes } = require('../routes/dispatch');
+
+  const prevNodeEnv = process.env.NODE_ENV;
+  const prevPort = process.env.PORT;
+  process.env.NODE_ENV = 'production';
+  process.env.PORT = '10001';
+
+  const mockSupabase = createIntelMockSupabase({
+    members: [
+      {
+        id: 'm1',
+        first_name: 'สมชาย',
+        last_name: 'ใจดี',
+        nickname: 'ชาย',
+        duty_day: 'TS',
+        duty_id: 'TS1',
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        discord_id: 'u-admin-1'
+      }
+    ],
+    attendance_records: [
+      { id: 'att-1', duty_id: 'TS1', shift_code: 'TS', duty_date: '2026-12-01', status: 'PRESENT' }
+    ],
+    shift_leadership: []
+  });
+
+  const testApp = express();
+  testApp.use(express.json());
+  const auth = createAuthMiddleware({ supabase: mockSupabase, webRoot: WEB_ROOT });
+  auth.registerAuthRoutes(testApp);
+  registerMemberRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: () => {},
+    uploadToGoogleDrive: async () => null,
+    webRoot: WEB_ROOT
+  });
+  registerAttendanceRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: () => {},
+    uploadToGoogleDrive: async () => null,
+    webRoot: WEB_ROOT
+  });
+  registerLostFoundRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: () => {},
+    uploadToGoogleDrive: async () => null,
+    custodyOrFilter: () => '',
+    isSchoolCustodyItem: () => false,
+    webRoot: WEB_ROOT
+  });
+  registerDispatchRoutes(testApp, {
+    supabase: mockSupabase,
+    auth,
+    broadcastWebEvent: () => {},
+    webRoot: WEB_ROOT
+  });
+
+  const adminToken = core.signAuthToken({
+    id: 'u-admin-1',
+    username: 'admin1',
+    role: 'ADMIN',
+    isAdmin: true,
+    isVerified: true,
+    isGuildMember: true,
+    roles: [],
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+  const selfieToken = core.signAuthToken({
+    id: 'm1',
+    action: 'attendance_checkin',
+    exp: Math.floor(Date.now() / 1000) + 600
+  });
+
+  const origWarn = console.warn;
+  const warnLogs = [];
+  console.warn = (...args) => {
+    warnLogs.push(args.map(a => String(a && a.stack ? a.stack : a)).join(' '));
+  };
+
+  const srv = http.createServer(testApp);
+  await new Promise((resolve) => srv.listen(0, resolve));
+  const { port } = srv.address();
+  try {
+    const authCookieHeader = { Cookie: `sarawat_auth=${adminToken}` };
+
+    const membersRes = await httpJson({ port, reqPath: '/api/members?duty_day=M', headers: authCookieHeader });
+    assert.equal(membersRes.status, 200, `Expected 200 for /api/members?duty_day=M, got ${membersRes.status}: ${JSON.stringify(membersRes.body)}`);
+    assert.equal(membersRes.body.success, true);
+
+    const attRes = await httpJson({ port, reqPath: '/api/attendance/records', headers: authCookieHeader });
+    assert.equal(attRes.status, 200, `Expected 200 for /api/attendance/records, got ${attRes.status}: ${JSON.stringify(attRes.body)}`);
+    assert.equal(attRes.body.success, true);
+
+    const selfieRes = await httpJson({ port, reqPath: `/api/attendance/selfie-info?token=${encodeURIComponent(selfieToken)}` });
+    assert.equal(selfieRes.status, 200, `Expected 200 for /api/attendance/selfie-info, got ${selfieRes.status}: ${JSON.stringify(selfieRes.body)}`);
+    assert.equal(selfieRes.body.success, true);
+
+    const lookupRes = await httpJson({ port, reqPath: '/api/inspectors/lookup/TS1', headers: authCookieHeader });
+    assert.equal(lookupRes.status, 200, `Expected 200 for /api/inspectors/lookup/TS1, got ${lookupRes.status}: ${JSON.stringify(lookupRes.body)}`);
+    assert.equal(lookupRes.body.success, true);
+
+    const meRes = await httpJson({ port, reqPath: '/api/auth/me', headers: authCookieHeader });
+    assert.equal(meRes.status, 200, `Expected 200 for /api/auth/me, got ${meRes.status}`);
+    assert.equal(meRes.body.loggedIn, true);
+    assert.ok(String(meRes.body.user?.rank || '').includes('ผู้ดูแลระบบ'), `Expected user.rank to include ผู้ดูแลระบบ, got ${meRes.body.user?.rank}`);
+    const refErrWarn = warnLogs.find(w => w.includes('ReferenceError') || w.includes('baseDutyDay is not defined'));
+    assert.equal(refErrWarn, undefined, `Unexpected ReferenceError warning in /api/auth/me: ${refErrWarn}`);
+  } finally {
+    console.warn = origWarn;
+    srv.close();
+    if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = prevNodeEnv;
+    if (prevPort === undefined) delete process.env.PORT;
+    else process.env.PORT = prevPort;
+  }
+
+  const dispatchCode = fs.readFileSync(path.join(WEB_ROOT, 'routes', 'dispatch.js'), 'utf8');
+  assert.ok(dispatchCode.includes("require('crypto')"), 'web/routes/dispatch.js must import crypto');
+
+  const indexHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('fetchJsonWithRetry'), 'web/public/index.html must define fetchJsonWithRetry');
+  assert.ok(indexHtml.includes('kpi-today-shift-name'), 'web/public/index.html must update kpi-today-shift-name on failure');
+  assert.ok(indexHtml.includes('โหลดไม่สำเร็จ'), 'web/public/index.html must update KPI fallback label on members load failure');
+});

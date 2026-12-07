@@ -4,6 +4,8 @@ const crypto = require('crypto');
 const {
   canonicalDutyDay,
   expandDutyDayAliases,
+  canonicalDutyId,
+  verifyAuthToken,
   getWebDashboardUrl,
   getBotServiceUrl,
   ROLE_IDS

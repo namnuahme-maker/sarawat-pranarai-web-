@@ -1446,6 +1446,27 @@
       }, 60);
     }
 
+    async function fetchJsonWithRetry(url, fallback, retries = 2, delayMs = 800) {
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+          const res = await fetch(url);
+          if (res.status === 401 || res.status === 403) {
+            return await res.json().catch(() => fallback);
+          }
+          if (res.ok) {
+            return await res.json().catch(() => fallback);
+          }
+          if (res.status < 500 || attempt === retries) {
+            return await res.json().catch(() => fallback);
+          }
+        } catch (err) {
+          if (attempt === retries) return fallback;
+        }
+        await new Promise((resolve) => setTimeout(resolve, delayMs * (attempt + 1)));
+      }
+      return fallback;
+    }
+
     // 4. Fetch All Backend Data
     async function fetchData(isUserAction = false) {
       const refreshIcon = document.getElementById('icon-refresh');
@@ -1453,9 +1474,9 @@
 
       try {
         const [statsRes, membersRes, casesRes] = await Promise.all([
-          fetch('/api/stats').then(r => r.json()).catch(() => ({})),
-          fetch('/api/members').then(r => r.json()).catch(() => ({ success: false })),
-          fetch('/api/cases').then(r => r.json()).catch(() => ({ success: false })),
+          fetchJsonWithRetry('/api/stats', {}),
+          fetchJsonWithRetry('/api/members', { success: false }),
+          fetchJsonWithRetry('/api/cases', { success: false }),
           loadCardStudioConfig().catch(() => ({}))
         ]);
 
@@ -1501,17 +1522,25 @@
           }
         } else {
           console.error('Failed to load members:', membersRes);
+          const kpiShiftName = document.getElementById('kpi-today-shift-name');
+          if (kpiShiftName && kpiShiftName.textContent.includes('กำลังโหลด')) {
+            kpiShiftName.textContent = 'โหลดไม่สำเร็จ';
+          }
+          const kpiShiftHead = document.getElementById('kpi-shift-head');
+          if (kpiShiftHead && kpiShiftHead.textContent.includes('รอโหลด')) {
+            kpiShiftHead.textContent = 'กดรีเฟรชเพื่อลองใหม่';
+          }
           const shiftGrid = document.getElementById('shifts-grid-container');
-          if (shiftGrid && shiftGrid.innerHTML.includes('กำลังโหลด')) {
-            shiftGrid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-rose-400 font-mono">⚠️ ไม่สามารถโหลดตารางเวรได้ กรุณารีเฟรชหรือตรวจสอบสิทธิ์</div>';
+          if (shiftGrid && (shiftGrid.innerHTML.includes('กำลังโหลด') || shiftGrid.innerHTML.includes('ไม่สามารถโหลดตารางเวรได้'))) {
+            shiftGrid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-rose-400 font-mono flex flex-col items-center gap-2"><span>⚠️ ไม่สามารถโหลดตารางเวรได้ กรุณารีเฟรชหรือตรวจสอบสิทธิ์</span><button type="button" onclick="fetchData(true)" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">ลองใหม่</button></div>';
           }
           const todayList = document.getElementById('today-officers-list');
-          if (todayList && todayList.innerHTML.includes('กำลังโหลด')) {
-            todayList.innerHTML = '<div class="p-3 text-center text-xs text-rose-400 font-mono">⚠️ ไม่สามารถโหลดรายชื่อเวรวันนี้ได้</div>';
+          if (todayList && (todayList.innerHTML.includes('กำลังโหลด') || todayList.innerHTML.includes('ไม่สามารถโหลดรายชื่อเวรวันนี้ได้'))) {
+            todayList.innerHTML = '<div class="p-3 text-center text-xs text-rose-400 font-mono flex flex-col items-center gap-2 col-span-full"><span>⚠️ ไม่สามารถโหลดรายชื่อเวรวันนี้ได้</span><button type="button" onclick="fetchData(true)" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">ลองใหม่</button></div>';
           }
           const rosterGrid = document.getElementById('roster-grid');
-          if (rosterGrid && rosterGrid.innerHTML.includes('กำลังโหลด')) {
-            rosterGrid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-rose-400 font-mono">⚠️ ไม่สามารถโหลดทำเนียบสารวัตรได้</div>';
+          if (rosterGrid && (rosterGrid.innerHTML.includes('กำลังโหลด') || rosterGrid.innerHTML.includes('ไม่สามารถโหลดทำเนียบสารวัตรได้'))) {
+            rosterGrid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-rose-400 font-mono flex flex-col items-center gap-2"><span>⚠️ ไม่สามารถโหลดทำเนียบสารวัตรได้</span><button type="button" onclick="fetchData(true)" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">ลองใหม่</button></div>';
           }
         }
 
