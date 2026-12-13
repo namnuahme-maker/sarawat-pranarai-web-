@@ -44,6 +44,7 @@ const { registerAttendanceRoutes } = require('./routes/attendance');
 const { registerAnalyticsRoutes } = require('./routes/analytics');
 const { registerDispatchRoutes } = require('./routes/dispatch');
 const { registerSearchRoutes } = require('./routes/search');
+const { registerPhotoBgRoutes } = require('./routes/photoBg');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -188,6 +189,7 @@ registerSearchRoutes(app, {
   getLostFoundData: lostFoundHelpers.getLostFoundData,
   getDispatchLogsFromCache: dispatchHelpers.getDispatchLogsFromCache
 });
+registerPhotoBgRoutes(app, { supabase, auth });
 
 // HTML page routes
 app.get(['/analytics', '/analytics.html', '/stats-overview', '/records'], auth.requireAuth, (req, res) => {

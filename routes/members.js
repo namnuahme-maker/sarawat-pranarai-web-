@@ -9,6 +9,7 @@ const {
   ROLE_IDS,
   getCurrentQuarterAndYear
 } = require('../lib/shared_core');
+const { parsePhotoBase64 } = require('../lib/photo_bg_utils');
 
 function registerMemberRoutes(app, {
   supabase,
@@ -199,11 +200,93 @@ app.get('/api/crop/session/:token', async (req, res) => {
   }
 });
 
-// บันทึกรูปที่ครอปแล้ว (1:1), อัปโหลด Supabase Storage + Google Drive
+function isMissingPhotoColumnError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    (msg.includes('photo_bg_removed') || msg.includes('profile_original_url')) &&
+    (msg.includes('does not exist') || msg.includes('schema cache'))
+  );
+}
+
+async function persistMemberPhotoFile({
+  buf,
+  filename,
+  mimeType,
+  memberName,
+  dutyId,
+  uploadToDrive = true
+}) {
+  const uploadDir = path.join(webRoot, 'public', 'uploads');
+  if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+  fs.writeFileSync(path.join(uploadDir, filename), buf);
+
+  let finalUrl = `/uploads/${filename}`;
+  try {
+    const storagePath = `profile-photos/${filename}`;
+    const { error: uploadErr } = await supabase.storage
+      .from('sarawat-photos')
+      .upload(storagePath, buf, { contentType: mimeType, upsert: true });
+
+    if (!uploadErr) {
+      const { data: { publicUrl } } = supabase.storage.from('sarawat-photos').getPublicUrl(storagePath);
+      finalUrl = publicUrl;
+    }
+  } catch (storageEx) {
+    console.warn('[PHOTO-UPLOAD] Supabase storage upload warning:', storageEx.message);
+  }
+
+  let gdriveId = null;
+  let gdriveUrl = null;
+  if (uploadToDrive && typeof uploadToGoogleDrive === 'function') {
+    try {
+      const gdriveRes = await uploadToGoogleDrive(buf, filename, {
+        memberName: memberName || 'สารวัตรนักเรียน',
+        dutyId: dutyId || '-',
+        mimeType
+      });
+      if (gdriveRes && gdriveRes.success) {
+        gdriveId = gdriveRes.fileId;
+        gdriveUrl = gdriveRes.webViewLink;
+      }
+    } catch (gdriveEx) {
+      console.warn('[PHOTO-UPLOAD] Google Drive backup warning:', gdriveEx.message);
+    }
+  }
+
+  return { finalUrl, gdriveId, gdriveUrl };
+}
+
+async function updateMemberPhotoWithFallback({ memberId, updatePayload, selectAfter = false }) {
+  const runUpdate = async (payload) => {
+    const base = supabase.from('members').update(payload).eq('id', memberId);
+    return selectAfter ? base.select().maybeSingle() : base;
+  };
+
+  let res = await runUpdate(updatePayload);
+  if (res?.error && isMissingPhotoColumnError(res.error)) {
+    console.warn('[PHOTO-UPLOAD] Falling back without photo_bg_removed/profile_original_url:', res.error.message);
+    const { photo_bg_removed, profile_original_url, ...legacyPayload } = updatePayload;
+    res = await runUpdate(legacyPayload);
+  }
+  return res;
+}
+
+// บันทึกรูปที่ครอปแล้ว (3:4 / PNG Cutout), อัปโหลด Supabase Storage + Google Drive
 app.post('/api/crop/submit', async (req, res) => {
-  const { token, imageBase64 } = req.body;
+  const { token, imageBase64, bgRemoved, originalImageBase64 } = req.body;
   if (!token || !imageBase64) {
     return res.status(400).json({ success: false, error: 'Missing token or image data' });
+  }
+
+  let parsedImage;
+  let parsedOriginal = null;
+  try {
+    parsedImage = parsePhotoBase64(imageBase64);
+    if (typeof originalImageBase64 === 'string' && originalImageBase64.trim()) {
+      parsedOriginal = parsePhotoBase64(originalImageBase64);
+    }
+  } catch (parseErr) {
+    return res.status(parseErr.statusCode || 400).json({ success: false, error: parseErr.message });
   }
 
   try {
@@ -226,63 +309,53 @@ app.post('/api/crop/submit', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Token expired' });
     }
 
-    // 2. แปลง Base64 เป็น Buffer และบันทึกลง Local Uploads
-    const uploadDir = path.join(webRoot, 'public', 'uploads');
-    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
+    // 2. แปลง Base64 เป็น Buffer และอัปโหลด (Local + Supabase Storage + Google Drive)
     const member = cropSession.members || {};
     const safeDutyId = (member.duty_id || member.id || 'SW').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `profile_cropped_${safeDutyId}_${Date.now()}.jpg`;
-    const buf = Buffer.from(imageBase64.split(',').pop(), 'base64');
-    fs.writeFileSync(path.join(uploadDir, filename), buf);
-    let finalImageUrl = `/uploads/${filename}`;
+    const timestamp = Date.now();
+    const memberName = `${member.first_name || ''} ${member.last_name || ''}`.trim() || 'สารวัตรนักเรียน';
+    const filename = `profile_cropped_${safeDutyId}_${timestamp}.${parsedImage.ext}`;
 
-    // 3. อัปโหลดเข้าสู่ Supabase Storage (Bucket: sarawat-photos)
-    try {
-      const storagePath = `profile-photos/${filename}`;
-      const { error: uploadErr } = await supabase.storage
-        .from('sarawat-photos')
-        .upload(storagePath, buf, { contentType: 'image/jpeg', upsert: true });
+    const { finalUrl: finalImageUrl, gdriveId, gdriveUrl } = await persistMemberPhotoFile({
+      buf: parsedImage.buffer,
+      filename,
+      mimeType: parsedImage.mimeType,
+      memberName,
+      dutyId: member.duty_id || '-'
+    });
 
-      if (!uploadErr) {
-        const { data: { publicUrl } } = supabase.storage.from('sarawat-photos').getPublicUrl(storagePath);
-        finalImageUrl = publicUrl;
-      }
-    } catch (storageEx) {
-      console.warn('[CROP] Supabase storage upload warning:', storageEx.message);
-    }
-
-    // 4. สำรองไฟล์ภาพเข้าสู่ Google Drive (Zero-dependency Service Account)
-    let gdriveId = null;
-    let gdriveUrl = null;
-    try {
-      const gdriveRes = await uploadToGoogleDrive(buf, filename, {
-        memberName: `${member.first_name || ''} ${member.last_name || ''}`.trim() || 'สารวัตรนักเรียน',
-        dutyId: member.duty_id || '-'
+    let originalImageUrl = null;
+    if (parsedOriginal) {
+      const origFilename = `profile_orig_${safeDutyId}_${timestamp}.${parsedOriginal.ext}`;
+      const origRes = await persistMemberPhotoFile({
+        buf: parsedOriginal.buffer,
+        filename: origFilename,
+        mimeType: parsedOriginal.mimeType,
+        memberName,
+        dutyId: member.duty_id || '-',
+        uploadToDrive: false
       });
-      if (gdriveRes && gdriveRes.success) {
-        gdriveId = gdriveRes.fileId;
-        gdriveUrl = gdriveRes.webViewLink;
-      }
-    } catch (gdriveEx) {
-      console.warn('[CROP] Google Drive backup warning:', gdriveEx.message);
+      originalImageUrl = origRes.finalUrl;
     }
 
     // 5. อัปเดตข้อมูลตาราง members
+    const isBgRemoved = typeof bgRemoved === 'boolean' ? bgRemoved : parsedImage.isPng;
     const updatePayload = {
       profile_image_url: finalImageUrl,
-      photo_cropped_at: new Date().toISOString()
+      photo_cropped_at: new Date().toISOString(),
+      photo_bg_removed: isBgRemoved
     };
     if (member.status !== 'ACTIVE') {
       updatePayload.status = 'PENDING_APPROVAL';
     }
     if (gdriveId) updatePayload.gdrive_file_id = gdriveId;
     if (gdriveUrl) updatePayload.gdrive_file_url = gdriveUrl;
+    if (originalImageUrl) updatePayload.profile_original_url = originalImageUrl;
 
-    await supabase
-      .from('members')
-      .update(updatePayload)
-      .eq('id', cropSession.member_id);
+    await updateMemberPhotoWithFallback({
+      memberId: cropSession.member_id,
+      updatePayload
+    });
 
     // 6. ทำเครื่องหมาย Token ว่าถูกใช้งานแล้ว
     await supabase
@@ -471,6 +544,9 @@ app.post('/api/crop/submit', async (req, res) => {
       success: true,
       imageUrl: finalImageUrl,
       gdriveUrl: gdriveUrl,
+      mimeType: parsedImage.mimeType,
+      bgRemoved: isBgRemoved,
+      originalImageUrl: originalImageUrl,
       isActive: (member.status === 'ACTIVE'),
       channelId: targetChannelId || '1567570864835264542'
     });
@@ -1405,19 +1481,24 @@ app.post('/api/members/batch-delete', async (req, res) => {
   }
 });
 
-// อัปโหลดและบันทึกรูปโปรไฟล์ 1 นิ้ว (3:4) เข้า Supabase Storage และสำรอง Google Drive
+// อัปโหลดและบันทึกรูปโปรไฟล์ 1 นิ้ว (3:4 / PNG Cutout) เข้า Supabase Storage และสำรอง Google Drive
 app.post('/api/members/:id/photo', async (req, res) => {
   try {
     const user = getUserFromReq(req);
     if (!user) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบก่อนดำเนินการ' });
 
     const { id } = req.params;
-    const { imageBase64 } = req.body;
-    if (!imageBase64) {
-      return res.status(400).json({ error: 'ไม่พบข้อมูลรูปภาพ (imageBase64 missing)' });
-    }
-    if (typeof imageBase64 !== 'string' || imageBase64.length > 15 * 1024 * 1024) {
-      return res.status(400).json({ error: 'ขนาดรูปภาพเกินกำหนด (ต้องไม่เกิน 10MB)' });
+    const { imageBase64, bgRemoved, originalImageBase64 } = req.body;
+
+    let parsedImage;
+    let parsedOriginal = null;
+    try {
+      parsedImage = parsePhotoBase64(imageBase64);
+      if (typeof originalImageBase64 === 'string' && originalImageBase64.trim()) {
+        parsedOriginal = parsePhotoBase64(originalImageBase64);
+      }
+    } catch (parseErr) {
+      return res.status(parseErr.statusCode || 400).json({ error: parseErr.message });
     }
 
     // ดึงข้อมูลสมาชิกเป้าหมาย
@@ -1447,71 +1528,62 @@ app.post('/api/members/:id/photo', async (req, res) => {
       return res.status(403).json({ error: 'ปฏิเสธการเข้าถึง: คุณสามารถอัปโหลดได้เฉพาะรูปโปรไฟล์ของตนเองเท่านั้น' });
     }
 
-    // 1. บันทึกลง Local Uploads
-    const uploadDir = path.join(webRoot, 'public', 'uploads');
-    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-
     const safeDutyId = (targetMember.duty_id || targetMember.nickname || 'SW').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `profile_cropped_${safeDutyId}_${Date.now()}.jpg`;
-    const buf = Buffer.from(imageBase64.split(',').pop(), 'base64');
-    fs.writeFileSync(path.join(uploadDir, filename), buf);
-    let finalImageUrl = `/uploads/${filename}`;
+    const timestamp = Date.now();
+    const memberName = `${targetMember.first_name || ''} ${targetMember.last_name || ''}`.trim() || targetMember.nickname || 'สารวัตรนักเรียน';
+    const filename = `profile_cropped_${safeDutyId}_${timestamp}.${parsedImage.ext}`;
 
-    // 2. อัปโหลดเข้าสู่ Supabase Storage (Bucket: sarawat-photos/profile-photos/)
-    try {
-      const storagePath = `profile-photos/${filename}`;
-      const { error: uploadErr } = await supabase.storage
-        .from('sarawat-photos')
-        .upload(storagePath, buf, { contentType: 'image/jpeg', upsert: true });
+    const { finalUrl: finalImageUrl, gdriveId, gdriveUrl } = await persistMemberPhotoFile({
+      buf: parsedImage.buffer,
+      filename,
+      mimeType: parsedImage.mimeType,
+      memberName,
+      dutyId: targetMember.duty_id || '-'
+    });
 
-      if (!uploadErr) {
-        const { data: { publicUrl } } = supabase.storage.from('sarawat-photos').getPublicUrl(storagePath);
-        finalImageUrl = publicUrl;
-      }
-    } catch (storageEx) {
-      console.warn('[PHOTO-UPLOAD] Supabase storage upload warning:', storageEx.message);
-    }
-
-    // 3. สำรองไฟล์ภาพเข้าสู่ Google Drive อัตโนมัติ
-    let gdriveId = null;
-    let gdriveUrl = null;
-    try {
-      const gdriveRes = await uploadToGoogleDrive(buf, filename, {
-        memberName: `${targetMember.first_name || ''} ${targetMember.last_name || ''}`.trim() || targetMember.nickname || 'สารวัตรนักเรียน',
-        dutyId: targetMember.duty_id || '-'
+    let originalImageUrl = null;
+    if (parsedOriginal) {
+      const origFilename = `profile_orig_${safeDutyId}_${timestamp}.${parsedOriginal.ext}`;
+      const origRes = await persistMemberPhotoFile({
+        buf: parsedOriginal.buffer,
+        filename: origFilename,
+        mimeType: parsedOriginal.mimeType,
+        memberName,
+        dutyId: targetMember.duty_id || '-',
+        uploadToDrive: false
       });
-      if (gdriveRes && gdriveRes.success) {
-        gdriveId = gdriveRes.fileId;
-        gdriveUrl = gdriveRes.webViewLink;
-      }
-    } catch (gdriveEx) {
-      console.warn('[PHOTO-UPLOAD] Google Drive backup warning:', gdriveEx.message);
+      originalImageUrl = origRes.finalUrl;
     }
 
     // 4. บันทึก URL รูปลงตาราง members
+    const isBgRemoved = typeof bgRemoved === 'boolean' ? bgRemoved : parsedImage.isPng;
     const updatePayload = {
       profile_image_url: finalImageUrl,
       photo_cropped_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
+      photo_bg_removed: isBgRemoved
     };
     if (gdriveId) updatePayload.gdrive_file_id = gdriveId;
     if (gdriveUrl) updatePayload.gdrive_file_url = gdriveUrl;
+    if (originalImageUrl) updatePayload.profile_original_url = originalImageUrl;
 
-    const { data: updatedMember, error: updateErr } = await supabase
-      .from('members')
-      .update(updatePayload)
-      .eq('id', targetMember.id)
-      .select()
-      .maybeSingle();
+    const { data: updatedMember, error: updateErr } = await updateMemberPhotoWithFallback({
+      memberId: targetMember.id,
+      updatePayload,
+      selectAfter: true
+    });
 
     if (updateErr) throw updateErr;
 
-    console.log(`[SARAWAT-WEB] 📸 อัปโหลดและครอปรูปโปรไฟล์ของ ${targetMember.nickname || targetMember.duty_id} สำเร็จ`);
+    console.log(`[SARAWAT-WEB] 📸 อัปโหลดและครอปรูปโปรไฟล์ของ ${targetMember.nickname || targetMember.duty_id} สำเร็จ (${parsedImage.mimeType})`);
     res.json({
       success: true,
       message: 'อัปโหลดและตัดรูปโปรไฟล์สำเร็จ',
       imageUrl: finalImageUrl,
       gdriveUrl,
+      mimeType: parsedImage.mimeType,
+      bgRemoved: isBgRemoved,
+      originalImageUrl,
       member: updatedMember
     });
   } catch (err) {

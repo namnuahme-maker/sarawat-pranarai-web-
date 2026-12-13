@@ -559,7 +559,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// ป้องกัน API ภายในทั้งหมดด้วย Discord Auth (ยกเว้น Auth/Verify/Crop/DriveProxy/Selfie-Token/SystemVersion และ GAS Lost-Found Claims Webhook)
+// ป้องกัน API ภายในทั้งหมดด้วย Discord Auth (ยกเว้น Auth/Verify/Crop/DriveProxy/Selfie-Token/PhotoBg/SystemVersion และ GAS Lost-Found Claims Webhook)
 app.use('/api', (req, res, next) => {
   if (
     req.path === '/system/version' ||
@@ -567,6 +567,9 @@ app.use('/api', (req, res, next) => {
     req.path.startsWith('/auth') ||
     req.path.startsWith('/verify') ||
     req.path.startsWith('/crop') ||
+    req.path.startsWith('/photo/colab-heartbeat') ||
+    req.path.startsWith('/photo/bg-engine-status') ||
+    req.path.startsWith('/photo/remove-bg') ||
     req.path.startsWith('/drive-proxy') ||
     req.path.startsWith('/attendance/selfie-info') ||
     req.path.startsWith('/attendance/selfie-submit') ||

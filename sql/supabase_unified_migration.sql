@@ -199,7 +199,9 @@ ALTER TABLE IF EXISTS public.members
   ADD COLUMN IF NOT EXISTS card_image_url TEXT,
   ADD COLUMN IF NOT EXISTS gdrive_file_id VARCHAR(100),
   ADD COLUMN IF NOT EXISTS gdrive_file_url TEXT,
-  ADD COLUMN IF NOT EXISTS photo_cropped_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS photo_cropped_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS profile_original_url TEXT,
+  ADD COLUMN IF NOT EXISTS photo_bg_removed BOOLEAN DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS public.system_settings (
   key TEXT PRIMARY KEY,
