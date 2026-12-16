@@ -58,6 +58,9 @@
           </p>
         </div>
         <div class="flex items-center gap-2 flex-shrink-0">
+          <a href="/?tab=recruitment" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+            ← กลับหน้าแรก
+          </a>
           <button id="btn-open-wizard" type="button" onclick="openWizard()" class="hidden px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/25 flex items-center gap-2 active:scale-95 transition">
             <span>＋</span>
             <span>เพิ่มอีเวนต์สอบเข้าสารวัตร</span>
@@ -1875,9 +1878,15 @@
     document.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
       const deepEventId = params.get('eventId');
+      const shouldCreate = params.get('create') === '1';
       await loadEvents();
       if (deepEventId) {
         await openEventDetail(deepEventId);
+      } else if (shouldCreate && state.permissions.canManageEvents) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('create');
+        window.history.replaceState({}, '', cleanUrl.toString());
+        await openWizard();
       }
 
       try {

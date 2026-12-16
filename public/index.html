@@ -157,9 +157,17 @@
         </button>
         <button onclick="switchTab('incidents')" id="tab-btn-incidents" class="tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 sm:gap-2 transition whitespace-nowrap">
           <span>🚨</span>
-          <span>บันทึกเหตุ & คดี</span>
+          <span>บันทึกเหตุ &amp; คดี</span>
+        </button>
+        <button onclick="switchTab('recruitment')" id="tab-btn-recruitment" class="tab-btn hidden px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5 sm:gap-2 transition whitespace-nowrap">
+          <span>📋</span>
+          <span>การสอบเข้าสารวัตร</span>
         </button>
       </div>
+      <button id="btn-bar-add-recruitment-event" type="button" onclick="window.location.href='/recruitment?create=1'" class="hidden px-3 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 active:scale-95 transition whitespace-nowrap flex-shrink-0">
+        <span>＋</span>
+        <span>เพิ่มอีเวนต์สอบเข้าสารวัตรใหม่</span>
+      </button>
     </div>
 
     <!-- ========================================================== -->
@@ -381,6 +389,59 @@
         <div class="p-8 text-center text-xs text-slate-500 col-span-full">กำลังโหลดรายการเหตุการณ์...</div>
       </div>
 
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 📋 TAB 4: การสอบเข้าสารวัตรนักเรียน (RECRUITMENT EXAMS) -->
+    <!-- ========================================================== -->
+    <section id="tab-recruitment" class="tab-pane hidden space-y-4">
+      <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/95 via-tactical-900 to-amber-950/20 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span>📋</span>
+            <span>ศูนย์จัดสอบเข้าสารวัตรนักเรียน</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            เปิดอีเวนต์สอบเข้าตามเจเนอเรชัน เพิ่มผู้เข้าสอบพร้อมถ่ายรูปโปรไฟล์ ตั้งหมวดคะแนน ให้คะแนนแบบตาราง และดูประวัติการประเมิน
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+          <button id="btn-tab-add-recruitment-event" type="button" onclick="window.location.href='/recruitment?create=1'" class="hidden px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/20 flex items-center gap-1.5 active:scale-95 transition">
+            <span>＋</span>
+            <span>เพิ่มอีเวนต์สอบเข้าสารวัตรใหม่</span>
+          </button>
+          <a href="/recruitment" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 font-semibold transition">
+            ↗ เปิดเต็มจอ
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <div class="p-3 rounded-xl bg-tactical-900 border border-tactical-border">
+          <div class="text-[11px] text-slate-400">รอบสอบทั้งหมด</div>
+          <div id="home-rec-kpi-total" class="text-xl font-black font-mono text-white mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-tactical-900 border border-emerald-500/25">
+          <div class="text-[11px] text-emerald-300">กำลังเปิดสอบ</div>
+          <div id="home-rec-kpi-open" class="text-xl font-black font-mono text-emerald-400 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-tactical-900 border border-cyan-500/25">
+          <div class="text-[11px] text-cyan-300">ผู้เข้าสอบสะสม</div>
+          <div id="home-rec-kpi-cands" class="text-xl font-black font-mono text-cyan-300 mt-0.5">0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-tactical-900 border border-amber-500/25">
+          <div class="text-[11px] text-amber-300">สอบผ่านแล้ว</div>
+          <div id="home-rec-kpi-passed" class="text-xl font-black font-mono text-amber-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div id="home-recruitment-loading" class="hidden p-8 text-center text-xs text-slate-400">กำลังโหลดอีเวนต์สอบเข้าสารวัตร...</div>
+      <div id="home-recruitment-empty" class="hidden p-8 rounded-2xl bg-tactical-900/60 border border-dashed border-slate-700 text-center space-y-2.5">
+        <div class="text-3xl">📋</div>
+        <div class="text-sm font-bold text-slate-200">ยังไม่มีอีเวนต์สอบเข้าสารวัตรในระบบ</div>
+        <p class="text-xs text-slate-400">กดปุ่ม "เพิ่มอีเวนต์สอบเข้าสารวัตรใหม่" เพื่อตั้งค่าเจเนอเรชัน เพิ่มสมาชิก และกำหนดหมวดคะแนนทดสอบ</p>
+      </div>
+      <div id="home-recruitment-events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
     </section>
 
   </main>
@@ -1268,15 +1329,20 @@
         }
       } catch (e) {}
       applyRosterViewModeUI();
-      if (new URLSearchParams(window.location.search).get('tab') === 'roster') {
-        switchTab('roster', { scroll: false });
+      const initTab = new URLSearchParams(window.location.search).get('tab');
+      if (initTab === 'roster' || initTab === 'incidents' || initTab === 'recruitment') {
+        switchTab(initTab, { scroll: false });
       }
       initLiveClock();
       fetchData();
       initRealtime();
+      if (window.currentUser) {
+        applyRecruitmentHomePermissions(window.currentUser);
+      }
 
       document.addEventListener('sarawat:user_loaded', (e) => {
         const loadedUser = e.detail || window.currentUser;
+        applyRecruitmentHomePermissions(loadedUser);
         const addBtn = document.getElementById('btn-add-member-roster');
         if (addBtn && loadedUser) {
           const canAdd = Boolean(
@@ -1368,6 +1434,87 @@
       if (btn) {
         btn.classList.add('bg-amber-500/20', 'text-amber-300', 'border', 'border-amber-500/30');
         btn.classList.remove('text-slate-400');
+      }
+      if (tabId === 'recruitment') {
+        loadHomeRecruitmentEvents();
+      }
+    }
+
+    function applyRecruitmentHomePermissions(u) {
+      if (!u) return;
+      const role = String(u.role || '').toUpperCase();
+      const shiftRole = String(u.shiftRole || '').toUpperCase();
+      const canManage = Boolean(
+        u.canManageMembers || u.isAdmin || u.isTeacher || u.isPresident || u.isVicePresident ||
+        ['ADMIN', 'TEACHER', 'PRESIDENT', 'VICE_PRESIDENT'].includes(role)
+      );
+      const canView = Boolean(
+        canManage || u.isLeader || u.isCommander || ['HEAD', 'DEPUTY'].includes(shiftRole)
+      );
+
+      document.getElementById('tab-btn-recruitment')?.classList.toggle('hidden', !canView);
+      document.getElementById('btn-bar-add-recruitment-event')?.classList.toggle('hidden', !canManage);
+      document.getElementById('btn-tab-add-recruitment-event')?.classList.toggle('hidden', !canManage);
+    }
+
+    async function loadHomeRecruitmentEvents() {
+      const loadingEl = document.getElementById('home-recruitment-loading');
+      const emptyEl = document.getElementById('home-recruitment-empty');
+      const gridEl = document.getElementById('home-recruitment-events-grid');
+      if (!gridEl) return;
+
+      loadingEl?.classList.remove('hidden');
+      try {
+        const res = await fetch('/api/recruitment/events');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const events = data.events || [];
+
+        const kpiTotal = document.getElementById('home-rec-kpi-total');
+        const kpiOpen = document.getElementById('home-rec-kpi-open');
+        const kpiCands = document.getElementById('home-rec-kpi-cands');
+        const kpiPassed = document.getElementById('home-rec-kpi-passed');
+        if (kpiTotal) kpiTotal.textContent = String(events.length);
+        if (kpiOpen) kpiOpen.textContent = String(events.filter(e => e.status === 'OPEN').length);
+        if (kpiCands) kpiCands.textContent = String(events.reduce((s, e) => s + (e.candidateCount || 0), 0));
+        if (kpiPassed) kpiPassed.textContent = String(events.reduce((s, e) => s + (e.passedCount || 0), 0));
+
+        if (events.length === 0) {
+          gridEl.innerHTML = '';
+          emptyEl?.classList.remove('hidden');
+        } else {
+          emptyEl?.classList.add('hidden');
+          gridEl.innerHTML = events.map((ev) => {
+            const st = ev.status === 'FINALIZED'
+              ? { label: '✅ ประกาศผลแล้ว', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35' }
+              : ev.status === 'CLOSED'
+                ? { label: '🟡 ปิดรับคะแนน', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35' }
+                : { label: '🟢 กำลังเปิดสอบ', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35' };
+
+            return `
+              <a href="/recruitment?eventId=${encodeURIComponent(ev.id)}" class="group block p-4 rounded-2xl bg-tactical-900 border border-tactical-border hover:border-amber-500/50 shadow-md transition-all space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 text-xs font-mono font-bold">รุ่นที่ ${escapeHtmlDossier(ev.generation_no)}</span>
+                  <span class="px-2 py-0.5 rounded-lg border text-[10px] font-mono font-bold ${st.cls}">${st.label}</span>
+                </div>
+                <div class="text-sm font-bold text-white group-hover:text-amber-300 transition line-clamp-2">${escapeHtmlDossier(ev.title)}</div>
+                <div class="grid grid-cols-3 gap-2 text-center pt-2 border-t border-slate-800/80 text-xs">
+                  <div class="p-1.5 rounded-lg bg-slate-950/80"><div class="text-[10px] text-slate-400">ผู้เข้าสอบ</div><div class="font-mono font-bold text-white">${ev.candidateCount || 0}</div></div>
+                  <div class="p-1.5 rounded-lg bg-slate-950/80"><div class="text-[10px] text-slate-400">หมวดสอบ</div><div class="font-mono font-bold text-cyan-300">${ev.criteriaCount || 0}</div></div>
+                  <div class="p-1.5 rounded-lg bg-slate-950/80"><div class="text-[10px] text-slate-400">คะแนนเต็ม</div><div class="font-mono font-bold text-amber-300">${ev.maxTotalScore || 0}</div></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                  <span>โดย ${escapeHtmlDossier(ev.created_by_name || '-')}</span>
+                  <span class="text-amber-400 font-semibold">ดูรายชื่อ &amp; ให้คะแนน →</span>
+                </div>
+              </a>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        gridEl.innerHTML = `<div class="col-span-full p-6 rounded-xl bg-rose-950/40 border border-rose-500/30 text-center text-xs text-rose-300">ไม่สามารถโหลดข้อมูลอีเวนต์สอบเข้าได้: ${escapeHtmlDossier(err.message)}</div>`;
+      } finally {
+        loadingEl?.classList.add('hidden');
       }
     }
 
@@ -3704,6 +3851,12 @@
         const refreshDashboard = () => fetchData(false);
         ['members', 'cases', 'leaves', 'attendance', 'lost-found', 'academic-period'].forEach(ev => {
           realtimeEventSource.addEventListener(ev, refreshDashboard);
+        });
+        realtimeEventSource.addEventListener('recruitment', () => {
+          const recTab = document.getElementById('tab-recruitment');
+          if (recTab && !recTab.classList.contains('hidden')) {
+            loadHomeRecruitmentEvents();
+          }
         });
       } catch (e) {
         console.warn('Realtime SSE setup failed:', e);

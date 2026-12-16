@@ -514,7 +514,7 @@ test('Recruitment API & UI permissions, 4-step payload creation, hybrid scoring 
   }
 });
 
-test('recruitment.html includes 4-step wizard, live camera capture, scoring modal, and history drawer', () => {
+test('recruitment.html includes 4-step wizard, live camera capture, scoring modal, history drawer, and ?create=1 hook', () => {
   const html = fs.readFileSync(path.join(WEB_ROOT, 'public', 'recruitment.html'), 'utf8');
   for (const marker of [
     'wizard-step-1',
@@ -528,8 +528,26 @@ test('recruitment.html includes 4-step wizard, live camera capture, scoring moda
     'score-modal',
     'history-drawer',
     'global-layout.js',
-    'escapeHtml'
+    'escapeHtml',
+    '/?tab=recruitment',
+    "params.get('create') === '1'",
+    'openWizard()'
   ]) {
     assert.ok(html.includes(marker), `recruitment.html must contain ${marker}`);
+  }
+});
+
+test('index.html exposes recruitment exam tab and create-event CTA on home navigation bar', () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'index.html'), 'utf8');
+  for (const marker of [
+    'tab-btn-recruitment',
+    'btn-bar-add-recruitment-event',
+    'tab-recruitment',
+    'btn-tab-add-recruitment-event',
+    'loadHomeRecruitmentEvents',
+    'applyRecruitmentHomePermissions',
+    '/recruitment?create=1'
+  ]) {
+    assert.ok(indexHtml.includes(marker), `index.html must contain ${marker}`);
   }
 });
