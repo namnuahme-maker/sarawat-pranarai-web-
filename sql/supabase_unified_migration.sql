@@ -399,3 +399,6 @@ CREATE INDEX IF NOT EXISTS idx_dispatch_logs_created_at ON public.dispatch_logs(
 CREATE INDEX IF NOT EXISTS idx_dispatch_logs_sender ON public.dispatch_logs(sender_discord_id);
 
 COMMIT;
+
+-- Editable English nickname (falls back to auto-romanized Thai nickname when NULL)
+ALTER TABLE members ADD COLUMN IF NOT EXISTS english_nickname VARCHAR(50);

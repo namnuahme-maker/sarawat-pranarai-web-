@@ -1053,7 +1053,7 @@ app.patch('/api/members/:id', async (req, res) => {
     }
 
     const { id } = req.params;
-    const { first_name, last_name, nickname, grade_class, student_no, phone_number, duty_day, duty_id, role, shift_role, rank, profile_image_url, status, discord_id } = req.body;
+    const { first_name, last_name, nickname, english_nickname, grade_class, student_no, phone_number, duty_day, duty_id, role, shift_role, rank, profile_image_url, status, discord_id } = req.body;
 
     const updateData = {};
     let dutyIdChanged = false;
@@ -1061,6 +1061,10 @@ app.patch('/api/members/:id', async (req, res) => {
     if (first_name !== undefined) updateData.first_name = first_name;
     if (last_name !== undefined) updateData.last_name = last_name;
     if (nickname !== undefined) updateData.nickname = nickname;
+    if (english_nickname !== undefined) {
+      const cleanEn = String(english_nickname || '').trim().replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 50);
+      updateData.english_nickname = cleanEn || null;
+    }
     if (grade_class !== undefined) updateData.grade_class = grade_class;
     if (student_no !== undefined) updateData.student_no = student_no;
     if (phone_number !== undefined) updateData.phone_number = phone_number;

@@ -729,6 +729,10 @@
                 <input type="text" id="edit-member-nickname" class="w-full px-2.5 py-1.5 rounded-lg bg-black border border-tactical-border text-white text-xs outline-none focus:border-amber-400 font-mono">
               </div>
               <div>
+                <label class="block text-[11px] text-slate-400 font-mono mb-1">ชื่อเล่น (English) — เว้นว่าง = แปลงอัตโนมัติ</label>
+                <input type="text" id="edit-member-english-nickname" maxlength="50" placeholder="e.g. NAMNUAH" class="w-full px-2.5 py-1.5 rounded-lg bg-black border border-tactical-border text-white text-xs outline-none focus:border-amber-400 font-mono uppercase">
+              </div>
+              <div>
                 <label class="block text-[11px] text-slate-400 font-mono mb-1">รหัสเวร (Duty ID เช่น TS1, TS2)</label>
                 <input type="text" id="edit-member-duty-id" class="w-full px-2.5 py-1.5 rounded-lg bg-black border border-tactical-border text-white text-xs outline-none focus:border-amber-400 font-mono">
               </div>
@@ -2991,6 +2995,7 @@
         if (!activeCardMember) return;
         const m = activeCardMember;
         document.getElementById('edit-member-nickname').value = m.nickname || '';
+        document.getElementById('edit-member-english-nickname').value = m.english_nickname || '';
         document.getElementById('edit-member-duty-id').value = m.duty_id || '';
 
         // ตรวจสอบสถานะเวรพิเศษเริ่มต้น
@@ -3109,6 +3114,7 @@
 
       const payload = {
         nickname: document.getElementById('edit-member-nickname').value.trim(),
+        english_nickname: document.getElementById('edit-member-english-nickname').value.trim() || null,
         duty_id: document.getElementById('edit-member-duty-id').value.trim(),
         duty_day: effectiveDutyDay,
         role: document.getElementById('edit-member-role').value,
