@@ -32,6 +32,7 @@
     { id: 'home', label: 'หน้าหลัก', icon: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', href: '/' },
     { id: 'dispatch', label: '🚨 ศูนย์สั่งการด่วน & AI', icon: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', href: '/?openDispatch=1', action: 'dispatch', highlight: 'rose' },
     { id: 'roster', label: 'ทำเนียบสารวัตรทั้งหมด', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', href: '/?tab=roster' },
+    { id: 'recruitment', label: '📋 สอบเข้าสารวัตร', icon: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>', href: '/recruitment', highlight: 'amber', leaderOnly: true },
     { id: 'attendance-scan', label: 'เช็คชื่อ', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', href: '/attendance-scan', highlight: 'emerald' },
     { id: 'analytics', label: 'สถิติ & คลังข้อมูล', icon: '<path d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9m4 6v-6"/>', href: '/analytics', highlight: 'cyan' },
     { id: 'executive-brief', label: 'รายงานสรุปผู้บริหาร (A4)', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>', href: '/executive-brief', highlight: 'amber' },
@@ -98,7 +99,7 @@
 
     const activeId = getActiveNavId();
     const navLinks = NAV_ITEMS.map(item => `
-      <a href="${item.href}"${item.action === 'dispatch' ? ' onclick="window.openDispatchModalFromNav(event)"' : ''} class="global-nav-link${item.id === activeId ? ' is-active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>
+      <a href="${item.href}"${item.action === 'dispatch' ? ' onclick="window.openDispatchModalFromNav(event)"' : ''}${item.leaderOnly ? ' data-leader-only="true" hidden style="display:none"' : ''} class="global-nav-link${item.leaderOnly ? ' hidden' : ''}${item.id === activeId ? ' is-active' : ''}"${item.id === activeId ? ' aria-current="page"' : ''}>
         <svg class="global-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${item.icon}</svg>
         <span>${item.label}</span>
         <svg class="global-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
@@ -361,6 +362,18 @@
 
       // 🚨 Inject Tactical Dispatch Button in Global Header
       const canManage = Boolean(user.canManageMembers || user.isAdmin || user.isTeacher || user.isPresident || user.isVicePresident || isSysAdmin || isTeacher || ['ADMIN', 'TEACHER', 'PRESIDENT', 'VICE_PRESIDENT'].includes(user.role));
+      const isLeaderOrAdmin = Boolean(canManage || user.isLeader || user.isCommander || ['HEAD', 'DEPUTY'].includes(String(user.shiftRole || '').toUpperCase()));
+      document.querySelectorAll('[data-leader-only="true"]').forEach((el) => {
+        if (isLeaderOrAdmin) {
+          el.hidden = false;
+          el.classList.remove('hidden');
+          el.style.display = '';
+        } else {
+          el.hidden = true;
+          el.classList.add('hidden');
+          el.style.display = 'none';
+        }
+      });
       
       if (canManage && !document.getElementById('global-dispatch-header-btn')) {
         const dispatchBtn = document.createElement('button');

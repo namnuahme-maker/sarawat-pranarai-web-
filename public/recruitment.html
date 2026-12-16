@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-black text-slate-100 antialiased selection:bg-amber-500 selection:text-black">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ศูนย์จัดสอบเข้าสารวัตรนักเรียน • SARAWAT PRANARAI</title>
+
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="shortcut icon" href="/assets/logo.png">
+  <link rel="apple-touch-icon" href="/assets/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,700&family=Prompt:wght@300;400;500;600;700;800;900&family=Kanit:ital,wght@0,400;0,600;0,700;0,800;0,900&family=Michroma&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/assets/js/global-tailwind.js"></script>
+  <link rel="stylesheet" href="/animations.css">
+  <link rel="stylesheet" href="/assets/css/global-theme.css">
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <style>
+    .cropper-view-box, .cropper-face { border-radius: 8px; }
+    .cropper-line, .cropper-point { background-color: #f59e0b !important; }
+    .cropper-view-box { outline: 2px solid #f59e0b !important; outline-color: rgba(245, 158, 11, 0.9) !important; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+
+  <script src="/assets/js/sarawat-utils.js"></script>
+  <script src="/assets/js/global-layout.js" defer></script>
+</head>
+<body class="min-h-screen flex flex-col text-slate-200 overflow-x-hidden w-full max-w-full">
+
+  <header id="sarawat-global-header"></header>
+
+  <main class="w-full max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-5 flex-1 space-y-5">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[300] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 1: EVENT LIST -->
+    <!-- ========================================================== -->
+    <section id="view-events" class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/95 via-tactical-900 to-amber-950/20 border border-amber-500/25 shadow-lg">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">RECRUITMENT &amp; EXAM SYSTEM</span>
+          </div>
+          <h1 class="mt-1.5 text-xl sm:text-2xl font-bold font-tactical text-white tracking-wide">
+            📋 ศูนย์จัดสอบและคัดเลือกสารวัตรนักเรียน
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            เปิดรอบสอบเข้าสารวัตรรุ่นใหม่ บันทึกผู้เข้าสอบ กำหนดหมวดทดสอบ ตารางให้คะแนนแบบไฮบริด และดูประวัติการประเมิน
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button id="btn-open-wizard" type="button" onclick="openWizard()" class="hidden px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/25 flex items-center gap-2 active:scale-95 transition">
+            <span>＋</span>
+            <span>เพิ่มอีเวนต์สอบเข้าสารวัตร</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Summary -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <div class="p-3.5 rounded-2xl bg-tactical-900/90 border border-slate-800">
+          <div class="text-xs text-slate-400">จำนวนรอบสอบทั้งหมด</div>
+          <div id="kpi-events-total" class="mt-1 text-2xl font-black font-mono text-white">0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-tactical-900/90 border border-emerald-500/25">
+          <div class="text-xs text-emerald-300">รอบที่กำลังเปิดสอบ</div>
+          <div id="kpi-events-open" class="mt-1 text-2xl font-black font-mono text-emerald-400">0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-tactical-900/90 border border-cyan-500/25">
+          <div class="text-xs text-cyan-300">ผู้เข้าสอบสะสม</div>
+          <div id="kpi-candidates-total" class="mt-1 text-2xl font-black font-mono text-cyan-300">0</div>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-tactical-900/90 border border-amber-500/25">
+          <div class="text-xs text-amber-300">สอบผ่านเข้าทำเนียบ</div>
+          <div id="kpi-candidates-passed" class="mt-1 text-2xl font-black font-mono text-amber-400">0</div>
+        </div>
+      </div>
+
+      <!-- Event Cards Grid -->
+      <div id="events-loading" class="hidden p-10 text-center text-slate-400 text-sm">กำลังโหลดรายการอีเวนต์สอบเข้า...</div>
+      <div id="events-empty" class="hidden p-8 sm:p-12 rounded-2xl bg-tactical-900/60 border border-dashed border-slate-700 text-center space-y-3">
+        <div class="text-4xl">📋</div>
+        <h2 class="text-base sm:text-lg font-bold text-slate-200">ยังไม่มีอีเวนต์การสอบเข้าสารวัตร</h2>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+          กดปุ่ม "เพิ่มอีเวนต์สอบเข้าสารวัตร" เพื่อตั้งค่ารุ่นเริ่มต้น เพิ่มรายชื่อพร้อมถ่ายรูป และกำหนดหมวดคะแนนทดสอบ
+        </p>
+      </div>
+      <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- VIEW 2: EVENT DETAIL & HYBRID SCORING MATRIX -->
+    <!-- ========================================================== -->
+    <section id="view-detail" class="hidden space-y-4">
+      <div class="p-4 sm:p-5 rounded-2xl bg-tactical-900/95 border border-tactical-border space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="backToEventList()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">
+                ← กลับหน้ารวม
+              </button>
+              <span id="detail-gen-badge" class="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 text-xs font-mono font-bold">รุ่นที่ -</span>
+              <span id="detail-status-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold">-</span>
+            </div>
+            <h2 id="detail-title" class="text-lg sm:text-2xl font-bold text-white font-tactical">-</h2>
+            <p id="detail-meta" class="text-xs text-slate-400">-</p>
+          </div>
+
+          <div id="detail-admin-actions" class="hidden flex flex-wrap items-center gap-2">
+            <button id="btn-detail-add-candidate" type="button" onclick="openCandidateModalForDetail()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+              <span>＋</span><span>เพิ่มสมาชิก</span>
+            </button>
+            <button id="btn-detail-edit-event" type="button" onclick="openEventEditModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition">
+              <span>⚙️</span><span>แก้หมวดสอบ / สถานะ</span>
+            </button>
+            <button id="btn-detail-open-promote" type="button" onclick="openPromoteModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md active:scale-95 transition">
+              <span>🛡️</span><span>โอนผู้สอบผ่านเข้าทำเนียบ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800">
+          <input id="detail-search" type="text" oninput="renderScoringTable()" placeholder="🔍 ค้นหาชื่อ, นามสกุล, ชื่อเล่น, รหัสผู้เข้าสอบ..." class="flex-1 bg-black/60 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400">
+          <select id="detail-filter-decision" onchange="renderScoringTable()" class="bg-black/60 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400">
+            <option value="ALL">สถานะทั้งหมด</option>
+            <option value="PENDING">⏳ รอผล</option>
+            <option value="PASSED">✅ สอบผ่าน</option>
+            <option value="RESERVE">🟡 สำรอง</option>
+            <option value="FAILED">❌ ไม่ผ่าน</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Criteria Mode Legend -->
+      <div class="flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-400">
+        <span>💡 กดที่ช่องคะแนนของแต่ละหมวดเพื่อกรอกคะแนน พร้อมเขียนคำแนะนำ/เหตุผล/หมายเหตุ:</span>
+        <span class="inline-flex items-center gap-1 text-cyan-300">🎯 คะแนนกลางช่องเดียว (ทุกคนเห็น/แก้ค่ากลางร่วมกัน)</span>
+        <span class="inline-flex items-center gap-1 text-violet-300">👥 เฉลี่ยกรรมการ (กรรมการแต่ละคนกรอกชุดของตัวเอง ระบบหาค่าเฉลี่ย)</span>
+      </div>
+
+      <!-- Scoring Matrix Table -->
+      <div class="rounded-2xl bg-tactical-900/95 border border-tactical-border overflow-hidden shadow-xl">
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse min-w-[760px]">
+            <thead id="scoring-table-head" class="bg-slate-950/90 border-b border-slate-800 text-[11px] font-mono text-slate-300 uppercase"></thead>
+            <tbody id="scoring-table-body" class="divide-y divide-slate-800/70 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 1: 4-STEP RECRUITMENT EVENT CREATION WIZARD -->
+  <!-- ========================================================== -->
+  <div id="wizard-modal" class="fixed inset-0 z-[150] bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-2.5 sm:p-4">
+    <div class="w-full max-w-4xl bg-tactical-900 border border-amber-500/30 rounded-3xl shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
+      <!-- Wizard Header + 4-Step Stepper -->
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-800 bg-slate-950/80 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white font-tactical">✨ เปิดอีเวนต์สอบเข้าสารวัตรครั้งใหม่</h2>
+            <p class="text-[11px] text-slate-400">ดำเนินการทีละขั้นตอนจนถึงหน้าตรวจสอบและยืนยัน</p>
+          </div>
+          <button type="button" onclick="closeWizard()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-mono">
+          <div id="wizard-step-pill-1" class="px-2 py-1.5 rounded-xl border text-center font-semibold transition">1. เจเนอเรชัน</div>
+          <div id="wizard-step-pill-2" class="px-2 py-1.5 rounded-xl border text-center font-semibold transition">2. เพิ่มสมาชิก</div>
+          <div id="wizard-step-pill-3" class="px-2 py-1.5 rounded-xl border text-center font-semibold transition">3. หมวดหมู่ทดสอบ</div>
+          <div id="wizard-step-pill-4" class="px-2 py-1.5 rounded-xl border text-center font-semibold transition">4. ตรวจสอบ &amp; ยืนยัน</div>
+        </div>
+      </div>
+
+      <!-- Wizard Body -->
+      <div class="p-4 sm:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+
+        <!-- STEP 1: GENERATION -->
+        <div id="wizard-step-1" class="space-y-4">
+          <div id="wiz-gen-hint" class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+            กำลังคำนวณเลขเจเนอเรชันล่าสุดจากฐานข้อมูล...
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">เจเนอเรชัน (รุ่นที่) *</label>
+              <input id="wiz-generation" type="number" min="1" step="1" oninput="onWizardGenerationInput()" placeholder="เช่น 1 หรือ 15" class="w-full bg-black border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-amber-300 focus:outline-none focus:border-amber-400">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-300 mb-1">ชื่ออีเวนต์การสอบ *</label>
+              <input id="wiz-title" type="text" oninput="wizardState.titleManuallyEdited = true" placeholder="เช่น สอบเข้าสารวัตรนักเรียน รุ่นที่ 15" class="w-full bg-black border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">รายละเอียดเพิ่มเติม (ไม่บังคับ)</label>
+            <textarea id="wiz-description" rows="3" placeholder="ระบุสถานที่สอบ วันเวลา หรือคำชี้แจงสำหรับคณะกรรมการ..." class="w-full bg-black border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400"></textarea>
+          </div>
+        </div>
+
+        <!-- STEP 2: CANDIDATES + CAMERA PROFILE -->
+        <div id="wizard-step-2" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div>
+              <div class="text-sm font-bold text-white">👥 รายชื่อผู้สมัครเข้าสอบ (<span id="wiz-cand-count" class="text-amber-400 font-mono">0</span> คน)</div>
+              <p class="text-[11px] text-slate-400">กดปุ่ม "เพิ่มสมาชิก" เพื่อกรอกข้อมูลและถ่ายรูปโปรไฟล์ทีละคนจนครบตามต้องการ</p>
+            </div>
+            <button id="btn-wiz-add-candidate" type="button" onclick="openCandidateModalForWizard()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition">
+              <span>＋</span><span>เพิ่มสมาชิก</span>
+            </button>
+          </div>
+
+          <div id="wiz-cand-empty" class="p-8 rounded-2xl border border-dashed border-slate-700 text-center text-xs text-slate-400">
+            ยังไม่มีรายชื่อผู้เข้าสอบในรอบนี้ — กดปุ่ม <strong class="text-emerald-400">+ เพิ่มสมาชิก</strong> ด้านบนเพื่อเพิ่มคนแรก (หรือสามารถกดถัดไปเพื่อไปเพิ่มทีหลังได้)
+          </div>
+
+          <div id="wiz-cand-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- STEP 3: TEST CATEGORIES & MAX SCORES -->
+        <div id="wizard-step-3" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div>
+              <div class="text-sm font-bold text-white">📊 หมวดหมู่การทดสอบและกำหนดคะแนน</div>
+              <p class="text-[11px] text-slate-400">เพิ่มหัวข้อสอบได้ตามต้องการ พร้อมเลือกคะแนนเต็มและวิธีคิดคะแนนของกรรมการ</p>
+            </div>
+            <button id="btn-wiz-add-criterion" type="button" onclick="addWizardCriterionRow()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition">
+              <span>＋</span><span>เพิ่มหมวดหมู่การทดสอบ</span>
+            </button>
+          </div>
+
+          <!-- Quick Add Preset Buttons -->
+          <div class="flex flex-wrap items-center gap-2 text-[11px]">
+            <span class="text-slate-400">เติมด่วน:</span>
+            <button type="button" onclick="addPresetCriterion('ข้อเขียน', 50, 'SINGLE')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-medium transition">+ ข้อเขียน (50 • คะแนนกลาง)</button>
+            <button type="button" onclick="addPresetCriterion('ภาคปฏิบัติ', 30, 'AVERAGE')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-violet-300 font-medium transition">+ ภาคปฏิบัติ (30 • เฉลี่ยกรรมการ)</button>
+            <button type="button" onclick="addPresetCriterion('สัมภาษณ์และบุคลิกภาพ', 20, 'AVERAGE')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-medium transition">+ สัมภาษณ์ (20 • เฉลี่ยกรรมการ)</button>
+          </div>
+
+          <div id="wiz-criteria-list" class="space-y-2.5"></div>
+
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between text-xs">
+            <span class="text-amber-200 font-semibold">รวมคะแนนเต็มทั้งหมดทุกหมวด:</span>
+            <span id="wiz-criteria-total" class="text-base font-mono font-black text-amber-400">0 คะแนน</span>
+          </div>
+        </div>
+
+        <!-- STEP 4: REVIEW & CONFIRM -->
+        <div id="wizard-step-4" class="hidden space-y-4">
+          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200">
+            ✅ กรุณาตรวจสอบข้อมูลอีเวนต์ หมวดหมู่คะแนน และรายชื่อสมาชิกทั้งหมดให้ถูกต้องก่อนกดยืนยัน
+          </div>
+
+          <div id="wiz-review-content" class="space-y-4"></div>
+        </div>
+      </div>
+
+      <!-- Wizard Footer -->
+      <div class="px-4 sm:px-6 py-3.5 border-t border-slate-800 bg-slate-950/90 flex items-center justify-between gap-2">
+        <button id="btn-wiz-prev" type="button" onclick="prevWizardStep()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+          ← ย้อนกลับ
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-wiz-next" type="button" onclick="nextWizardStep()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-md active:scale-95 transition">
+            ถัดไป →
+          </button>
+          <button id="btn-wiz-submit" type="button" onclick="submitWizardEvent()" class="hidden px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 text-xs font-black shadow-lg active:scale-95 transition">
+            ✅ ยืนยันสร้างอีเวนต์
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 2: ADD / EDIT CANDIDATE + LIVE CAMERA & CROPPER -->
+  <!-- ========================================================== -->
+  <div id="candidate-form-modal" class="fixed inset-0 z-[200] bg-black/90 backdrop-blur-md hidden flex items-center justify-center p-2.5 sm:p-4">
+    <div class="w-full max-w-2xl bg-tactical-900 border border-emerald-500/35 rounded-3xl shadow-2xl flex flex-col max-h-[94vh] overflow-hidden">
+      <div class="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="cand-modal-title" class="text-base font-bold text-white">👤 เพิ่มสมาชิกผู้เข้าสอบ</h3>
+        <button type="button" onclick="closeCandidateModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <form id="candidate-form" onsubmit="saveCandidateForm(event)" class="p-4 sm:p-6 overflow-y-auto custom-scrollbar space-y-4">
+        <!-- Camera / Profile Section -->
+        <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
+          <div class="flex flex-col sm:flex-row items-center gap-4">
+            <div class="relative w-24 h-32 rounded-2xl bg-slate-900 border-2 border-dashed border-slate-700 overflow-hidden flex items-center justify-center flex-shrink-0">
+              <img id="cand-photo-preview" src="" alt="Profile" class="hidden w-full h-full object-cover">
+              <span id="cand-photo-placeholder" class="text-3xl text-slate-600">👤</span>
+            </div>
+            <div class="flex-1 space-y-2 text-center sm:text-left">
+              <div class="text-xs font-semibold text-slate-200">📸 รูปโปรไฟล์ผู้เข้าสอบ</div>
+              <p class="text-[11px] text-slate-400">ถ่ายรูปสดจากกล้องหรือเลือกรูปจากเครื่อง พร้อมปรับครอปให้พอดีกรอบ</p>
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <button id="btn-cand-open-camera" type="button" onclick="startCandidateCamera()" class="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                  <span>📷</span><span>เปิดกล้องถ่ายรูป</span>
+                </button>
+                <label class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition">
+                  <span>📁</span><span>เลือกรูป</span>
+                  <input id="cand-photo-file" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleCandidateFileSelected(event)">
+                </label>
+                <button id="btn-cand-clear-photo" type="button" onclick="clearCandidatePhoto()" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 border border-rose-500/30 text-xs">ลบรูป</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Camera Box -->
+          <div id="cand-camera-box" class="hidden space-y-2 pt-2 border-t border-slate-800">
+            <div class="relative rounded-2xl overflow-hidden bg-black border border-cyan-500/40 max-h-72 flex items-center justify-center">
+              <video id="cand-camera-video" autoplay playsinline muted class="w-full max-h-72 object-cover"></video>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" onclick="switchCandidateCamera()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700">🔄 สลับกล้อง</button>
+              <button type="button" onclick="captureCandidatePhoto()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">📸 ถ่ายภาพนี้</button>
+              <button type="button" onclick="stopCandidateCamera()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs">ยกเลิกกล้อง</button>
+            </div>
+          </div>
+
+          <!-- Cropper Box -->
+          <div id="cand-crop-box" class="hidden space-y-2 pt-2 border-t border-slate-800">
+            <div class="max-h-72 overflow-hidden rounded-xl bg-black border border-amber-500/40">
+              <img id="cand-crop-img" src="" alt="Crop Preview" class="max-w-full block">
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="cropperRotate(-90)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs">↺ หมุน</button>
+                <button type="button" onclick="cropperRotate(90)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs">↻ หมุน</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="cancelCandidateCrop()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs">ยกเลิก</button>
+                <button id="btn-cand-confirm-crop" type="button" onclick="confirmCandidateCrop()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">✅ ใช้รูปนี้</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Candidate Inputs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">ชื่อจริง *</label>
+            <input id="cand-first-name" type="text" required placeholder="ไม่ต้องใส่คำนำหน้า หรือใส่ได้" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">นามสกุล *</label>
+            <input id="cand-last-name" type="text" required class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">ชื่อเล่น *</label>
+            <input id="cand-nickname" type="text" required class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">ชั้น / ห้อง * (เช่น 4/1)</label>
+            <input id="cand-grade-class" type="text" required placeholder="เช่น 4/1 หรือ ม.4/1" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">เลขที่ (ไม่บังคับ)</label>
+            <input id="cand-student-no" type="number" min="0" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">เบอร์โทรศัพท์ (ไม่บังคับ)</label>
+            <input id="cand-phone" type="text" placeholder="08x-xxx-xxxx" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">หมายเหตุเบื้องต้น (ไม่บังคับ)</label>
+          <textarea id="cand-notes" rows="2" placeholder="เช่น ความสามารถพิเศษ หรือหมายเหตุผู้สมัคร..." class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeCandidateModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">ยกเลิก</button>
+          <button id="btn-cand-save" type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md">💾 บันทึกผู้เข้าสอบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 3: SCORE SUBMISSION (WITH RECOMMENDATION / REASON / NOTES) -->
+  <!-- ========================================================== -->
+  <div id="score-modal" class="fixed inset-0 z-[210] bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-3">
+    <div class="w-full max-w-lg bg-tactical-900 border border-cyan-500/35 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">📝 บันทึกคะแนนและคำแนะนำ</h3>
+          <p id="score-modal-subtitle" class="text-xs text-slate-400 mt-0.5">-</p>
+        </div>
+        <button type="button" onclick="closeScoreModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <form id="score-form" onsubmit="submitScoreForm(event)" class="p-5 space-y-3.5">
+        <div id="score-mode-banner" class="p-2.5 rounded-xl text-[11px] border"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-200 mb-1">
+            คะแนนที่ได้ * <span id="score-max-label" class="text-amber-400 font-mono">(เต็ม -)</span>
+          </label>
+          <input id="score-input-value" type="number" step="0.5" min="0" required class="w-full bg-black border border-slate-700 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-amber-300 focus:outline-none focus:border-cyan-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">คำแนะนำ (Recommendation)</label>
+          <textarea id="score-input-recommendation" rows="2" placeholder="เช่น เหมาะกับเวรเฉพาะจุด, ควรฝึกวินัยเพิ่ม..." class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">เหตุผลการให้คะแนน (Reason)</label>
+          <textarea id="score-input-reason" rows="2" placeholder="ระบุเหตุผลประกอบการให้คะแนน..." class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">หมายเหตุเพิ่มเติม (Notes)</label>
+          <textarea id="score-input-notes" rows="2" placeholder="หมายเหตุอื่นๆ..." class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeScoreModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">ยกเลิก</button>
+          <button id="btn-score-save" type="submit" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shadow-md">💾 บันทึกคะแนน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 4: CANDIDATE SCORE BREAKDOWN & IMMUTABLE HISTORY DRAWER -->
+  <!-- ========================================================== -->
+  <div id="history-drawer" class="fixed inset-0 z-[210] bg-black/85 backdrop-blur-md hidden flex justify-end">
+    <div class="w-full max-w-2xl bg-tactical-900 border-l border-amber-500/30 h-full flex flex-col shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-950/90">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="hist-cand-photo" src="/assets/logo.png" alt="Profile" class="w-12 h-12 rounded-xl object-cover border border-slate-700 flex-shrink-0">
+          <div class="min-w-0">
+            <h3 id="hist-cand-name" class="text-sm sm:text-base font-bold text-white truncate">-</h3>
+            <p id="hist-cand-meta" class="text-xs text-slate-400 truncate">-</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeHistoryDrawer()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center flex-shrink-0">✕</button>
+      </div>
+
+      <div class="px-5 pt-3 border-b border-slate-800 flex items-center gap-2 bg-slate-950/60">
+        <button id="hist-tab-scores" type="button" onclick="switchHistoryTab('scores')" class="px-3 py-2 text-xs font-bold border-b-2 border-amber-400 text-amber-300">📊 คะแนนแยกกรรมการ</button>
+        <button id="hist-tab-logs" type="button" onclick="switchHistoryTab('logs')" class="px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">📜 ประวัติการให้คะแนนทั้งหมด</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scrollbar flex-1">
+        <div id="hist-panel-scores" class="space-y-3"></div>
+        <div id="hist-panel-logs" class="hidden space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 5: EDIT EVENT STATUS & CRITERIA -->
+  <!-- ========================================================== -->
+  <div id="event-edit-modal" class="fixed inset-0 z-[210] bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-3">
+    <div class="w-full max-w-2xl bg-tactical-900 border border-slate-700 rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">⚙️ แก้ไขรายละเอียดอีเวนต์ / หมวดหมู่การทดสอบ</h3>
+        <button type="button" onclick="closeEventEditModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scrollbar space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">ชื่ออีเวนต์</label>
+            <input id="edit-ev-title" type="text" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">สถานะรอบสอบ</label>
+            <select id="edit-ev-status" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="OPEN">🟢 OPEN (กำลังเปิดสอบ)</option>
+              <option value="CLOSED">🟡 CLOSED (ปิดรับคะแนน)</option>
+              <option value="FINALIZED">✅ FINALIZED (สรุปผลแล้ว)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">รายละเอียด</label>
+          <textarea id="edit-ev-description" rows="2" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200"></textarea>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white">หมวดหมู่การทดสอบ</span>
+            <button type="button" onclick="addEditCriterionRow()" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">+ เพิ่มหมวดหมู่</button>
+          </div>
+          <div id="edit-ev-criteria-list" class="space-y-2"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-800 flex justify-end gap-2">
+        <button type="button" onclick="closeEventEditModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">ยกเลิก</button>
+        <button id="btn-edit-ev-save" type="button" onclick="submitEventEdit()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">💾 บันทึกการเปลี่ยนแปลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================== -->
+  <!-- MODAL 6: PROMOTE PASSED CANDIDATES TO MEMBERS -->
+  <!-- ========================================================== -->
+  <div id="promote-modal" class="fixed inset-0 z-[210] bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-3">
+    <div class="w-full max-w-xl bg-tactical-900 border border-amber-500/40 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">🛡️ โอนผู้สอบผ่านเข้าทำเนียบสารวัตร</h3>
+          <p class="text-xs text-slate-400">นำเข้าตารางสมาชิกสารวัตร (members) พร้อมติดเลขรุ่นอัตโนมัติ</p>
+        </div>
+        <button type="button" onclick="closePromoteModal()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scrollbar space-y-4">
+        <div id="promote-candidate-list" class="space-y-2"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">กำหนดผลัดเวรเริ่มต้น (ไม่บังคับ)</label>
+          <select id="promote-duty-day" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200">
+            <option value="">ยังไม่กำหนดผลัด (รอจัดเวรภายหลัง)</option>
+            <option value="M">🔵 เวรวันจันทร์ (M)</option>
+            <option value="T">🟣 เวรวันอังคาร (T)</option>
+            <option value="W">🟢 เวรวันพุธ (W)</option>
+            <option value="Th">🟠 เวรวันพฤหัสบดี (Th)</option>
+            <option value="F">🔴 เวรวันศุกร์ (F)</option>
+            <option value="S">⭐ เวรพิเศษ (S)</option>
+          </select>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+          <input id="promote-finalize-check" type="checkbox" checked class="rounded border-slate-600 bg-black text-amber-500">
+          <span>ปิดและสรุปผลอีเวนต์ (FINALIZED) หลังโอนรายชื่อเสร็จสิ้น</span>
+        </label>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-800 flex justify-end gap-2">
+        <button type="button" onclick="closePromoteModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs">ยกเลิก</button>
+        <button id="btn-confirm-promote" type="button" onclick="submitPromotion()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 text-xs font-black">
+          ✅ ยืนยันโอนเข้าทำเนียบ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    const state = {
+      events: [],
+      permissions: { canManageEvents: false, canScore: true },
+      currentEventData: null,
+      scoreTarget: null,
+      historyData: null,
+      editCriteriaDraft: []
+    };
+
+    const wizardState = {
+      step: 1,
+      generation_no: '',
+      isFirstEvent: true,
+      latestGeneration: null,
+      title: '',
+      titleManuallyEdited: false,
+      description: '',
+      candidates: [],
+      criteria: [
+        { name: 'ข้อเขียน', scoring_mode: 'SINGLE', max_score: 50 },
+        { name: 'ภาคปฏิบัติ', scoring_mode: 'AVERAGE', max_score: 30 },
+        { name: 'สัมภาษณ์และบุคลิกภาพ', scoring_mode: 'AVERAGE', max_score: 20 }
+      ]
+    };
+
+    const candModalState = {
+      mode: 'wizard', // 'wizard' | 'api'
+      editIndex: null,
+      editId: null,
+      photoDataUrl: null,
+      existingPhotoUrl: null,
+      stream: null,
+      facingMode: 'user',
+      cropper: null
+    };
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+        info: 'bg-slate-900/95 border-amber-500/50 text-amber-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md transition-all ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 250);
+      }, 3600);
+    }
+
+    function formatThaiDateTime(iso) {
+      if (!iso) return '-';
+      try {
+        return new Date(iso).toLocaleString('th-TH', {
+          dateStyle: 'medium',
+          timeStyle: 'short'
+        });
+      } catch (e) {
+        return String(iso);
+      }
+    }
+
+    function getStatusBadgeInfo(status) {
+      const s = String(status || 'OPEN').toUpperCase();
+      if (s === 'FINALIZED') return { label: '✅ ประกาศผลแล้ว', cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35' };
+      if (s === 'CLOSED') return { label: '🟡 ปิดรับคะแนน', cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/35' };
+      return { label: '🟢 กำลังเปิดสอบ', cls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/35' };
+    }
+
+    function getDecisionBadgeInfo(decision) {
+      const d = String(decision || 'PENDING').toUpperCase();
+      if (d === 'PASSED') return { label: '✅ สอบผ่าน', cls: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' };
+      if (d === 'FAILED') return { label: '❌ ไม่ผ่าน', cls: 'bg-rose-500/20 text-rose-300 border border-rose-500/40' };
+      if (d === 'RESERVE') return { label: '🟡 สำรอง', cls: 'bg-amber-500/20 text-amber-300 border border-amber-500/40' };
+      return { label: '⏳ รอผล', cls: 'bg-slate-800 text-slate-300 border border-slate-700' };
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    // ==========================================================
+    // VIEW 1: EVENT LIST
+    // ==========================================================
+    async function loadEvents() {
+      const loadingEl = document.getElementById('events-loading');
+      const emptyEl = document.getElementById('events-empty');
+      const gridEl = document.getElementById('events-grid');
+      loadingEl.classList.remove('hidden');
+
+      try {
+        const data = await apiFetch('/api/recruitment/events');
+        state.events = data.events || [];
+        state.permissions = data.permissions || { canManageEvents: false, canScore: true };
+
+        const wizardBtn = document.getElementById('btn-open-wizard');
+        if (state.permissions.canManageEvents) {
+          wizardBtn.classList.remove('hidden');
+        } else {
+          wizardBtn.classList.add('hidden');
+        }
+
+        document.getElementById('kpi-events-total').textContent = String(state.events.length);
+        document.getElementById('kpi-events-open').textContent = String(state.events.filter(e => e.status === 'OPEN').length);
+        document.getElementById('kpi-candidates-total').textContent = String(state.events.reduce((s, e) => s + (e.candidateCount || 0), 0));
+        document.getElementById('kpi-candidates-passed').textContent = String(state.events.reduce((s, e) => s + (e.passedCount || 0), 0));
+
+        if (state.events.length === 0) {
+          gridEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+        } else {
+          emptyEl.classList.add('hidden');
+          gridEl.innerHTML = state.events.map((ev) => {
+            const st = getStatusBadgeInfo(ev.status);
+            return `
+              <article onclick="openEventDetail('${escapeHtml(ev.id)}')" class="group cursor-pointer p-4 rounded-2xl bg-tactical-900/90 border border-tactical-border hover:border-amber-500/50 shadow-md hover:shadow-amber-500/10 transition-all flex flex-col justify-between gap-3">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 text-xs font-mono font-bold">รุ่นที่ ${escapeHtml(ev.generation_no)}</span>
+                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold ${st.cls}">${st.label}</span>
+                  </div>
+                  <h3 class="text-base font-bold text-white group-hover:text-amber-300 transition line-clamp-2">${escapeHtml(ev.title)}</h3>
+                  ${ev.description ? `<p class="text-xs text-slate-400 line-clamp-2">${escapeHtml(ev.description)}</p>` : ''}
+                </div>
+                <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                  <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-1.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div class="text-[10px] text-slate-400">ผู้เข้าสอบ</div>
+                      <div class="text-sm font-mono font-bold text-white">${ev.candidateCount || 0}</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div class="text-[10px] text-slate-400">หมวดสอบ</div>
+                      <div class="text-sm font-mono font-bold text-cyan-300">${ev.criteriaCount || 0}</div>
+                    </div>
+                    <div class="p-1.5 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div class="text-[10px] text-slate-400">คะแนนเต็ม</div>
+                      <div class="text-sm font-mono font-bold text-amber-300">${ev.maxTotalScore || 0}</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>สร้างโดย: ${escapeHtml(ev.created_by_name || '-')}</span>
+                    <span class="text-amber-400 font-semibold group-hover:translate-x-0.5 transition">เปิดดูคะแนน →</span>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    // ==========================================================
+    // VIEW 2: EVENT DETAIL & SCORING MATRIX
+    // ==========================================================
+    async function openEventDetail(eventId) {
+      try {
+        const data = await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}`);
+        state.currentEventData = data;
+        if (data.permissions) state.permissions = data.permissions;
+
+        document.getElementById('view-events').classList.add('hidden');
+        document.getElementById('view-detail').classList.remove('hidden');
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('eventId', eventId);
+        window.history.replaceState({}, '', url.toString());
+
+        renderEventDetailHeader();
+        renderScoringTable();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function backToEventList() {
+      state.currentEventData = null;
+      document.getElementById('view-detail').classList.add('hidden');
+      document.getElementById('view-events').classList.remove('hidden');
+      const url = new URL(window.location.href);
+      url.searchParams.delete('eventId');
+      window.history.replaceState({}, '', url.toString());
+      loadEvents();
+    }
+
+    function renderEventDetailHeader() {
+      const ev = state.currentEventData?.event;
+      if (!ev) return;
+      const st = getStatusBadgeInfo(ev.status);
+
+      document.getElementById('detail-gen-badge').textContent = `รุ่นที่ ${ev.generation_no}`;
+      const stEl = document.getElementById('detail-status-badge');
+      stEl.textContent = st.label;
+      stEl.className = `px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold ${st.cls}`;
+      document.getElementById('detail-title').textContent = ev.title;
+      document.getElementById('detail-meta').textContent =
+        `สร้างโดย ${ev.created_by_name || '-'} (${ev.created_by_role || '-'}) • ${formatThaiDateTime(ev.created_at)}` +
+        (ev.description ? ` • ${ev.description}` : '');
+
+      const adminBar = document.getElementById('detail-admin-actions');
+      if (state.permissions.canManageEvents) {
+        adminBar.classList.remove('hidden');
+      } else {
+        adminBar.classList.add('hidden');
+      }
+    }
+
+    function renderScoringTable() {
+      const data = state.currentEventData;
+      if (!data) return;
+      const { event, criteria, candidates } = data;
+      const canManage = Boolean(state.permissions.canManageEvents);
+      const isFinalized = event.status === 'FINALIZED';
+      const canScoreHere = !isFinalized && (event.status === 'OPEN' || canManage);
+
+      const headEl = document.getElementById('scoring-table-head');
+      const bodyEl = document.getElementById('scoring-table-body');
+
+      const critHeaders = criteria.map((c) => {
+        const modeIcon = c.scoring_mode === 'SINGLE' ? '🎯 กลาง' : '👥 เฉลี่ย';
+        const modeCls = c.scoring_mode === 'SINGLE' ? 'text-cyan-300' : 'text-violet-300';
+        return `
+          <th class="px-3 py-3 text-center whitespace-nowrap">
+            <div class="font-bold text-slate-100">${escapeHtml(c.name)}</div>
+            <div class="text-[10px] font-normal ${modeCls}">${modeIcon} • เต็ม ${escapeHtml(c.max_score)}</div>
+          </th>
+        `;
+      }).join('');
+
+      headEl.innerHTML = `
+        <tr>
+          <th class="px-3 py-3 whitespace-nowrap">รหัส</th>
+          <th class="px-3 py-3 whitespace-nowrap">ผู้เข้าสอบ</th>
+          ${critHeaders}
+          <th class="px-3 py-3 text-center whitespace-nowrap">คะแนนรวม</th>
+          <th class="px-3 py-3 text-center whitespace-nowrap">ผลสอบ</th>
+          <th class="px-3 py-3 text-right whitespace-nowrap">ประวัติ &amp; จัดการ</th>
+        </tr>
+      `;
+
+      const q = (document.getElementById('detail-search').value || '').trim().toLowerCase();
+      const filterDec = document.getElementById('detail-filter-decision').value;
+
+      const filtered = (candidates || []).filter((c) => {
+        if (filterDec !== 'ALL' && c.decision !== filterDec) return false;
+        if (!q) return true;
+        const hay = `${c.candidate_code} ${c.first_name} ${c.last_name} ${c.nickname} ${c.grade_class}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        bodyEl.innerHTML = `
+          <tr>
+            <td colspan="${criteria.length + 5}" class="px-4 py-10 text-center text-slate-400">
+              ไม่พบรายชื่อผู้เข้าสอบตามเงื่อนไข
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      bodyEl.innerHTML = filtered.map((cand) => {
+        const photoHtml = cand.profile_image_url
+          ? `<img src="${escapeHtml(cand.profile_image_url)}" alt="${escapeHtml(cand.first_name)}" class="w-10 h-10 rounded-xl object-cover border border-slate-700 flex-shrink-0">`
+          : `<div class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 flex-shrink-0">👤</div>`;
+
+        const critCells = criteria.map((crit) => {
+          const cell = cand.criterionScores?.[crit.id] || {};
+          const hasScore = cell.displayScore !== null && cell.displayScore !== undefined;
+          const scoreTxt = hasScore ? `${cell.displayScore}` : '-';
+          const subTxt = crit.scoring_mode === 'AVERAGE'
+            ? (cell.evaluatorCount > 0 ? `👥 ${cell.evaluatorCount} คน${cell.myScore !== null ? ` (ฉัน: ${cell.myScore})` : ''}` : 'กดให้คะแนน')
+            : (hasScore ? '🎯 คะแนนกลาง' : 'กดกรอก');
+
+          const cellColor = hasScore
+            ? 'bg-slate-950/70 hover:bg-cyan-950/50 border-slate-700 text-white'
+            : 'bg-slate-950/30 hover:bg-slate-800/70 border-dashed border-slate-700 text-slate-400';
+
+          return `
+            <td class="px-2 py-2.5 text-center">
+              <button type="button"
+                ${canScoreHere ? `onclick="openScoreModal('${escapeHtml(cand.id)}', '${escapeHtml(crit.id)}')"` : 'disabled'}
+                class="w-full min-w-[92px] px-2 py-1.5 rounded-xl border ${cellColor} transition active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed">
+                <div class="text-sm font-mono font-bold">${escapeHtml(scoreTxt)} <span class="text-[10px] text-slate-500">/ ${escapeHtml(crit.max_score)}</span></div>
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(subTxt)}</div>
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        const decInfo = getDecisionBadgeInfo(cand.decision);
+        const decisionCell = canManage && !cand.promoted_member_id
+          ? `
+            <select onchange="updateCandidateDecision('${escapeHtml(cand.id)}', this.value)" class="bg-black border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-amber-400">
+              <option value="PENDING" ${cand.decision === 'PENDING' ? 'selected' : ''}>⏳ รอผล</option>
+              <option value="PASSED" ${cand.decision === 'PASSED' ? 'selected' : ''}>✅ สอบผ่าน</option>
+              <option value="RESERVE" ${cand.decision === 'RESERVE' ? 'selected' : ''}>🟡 สำรอง</option>
+              <option value="FAILED" ${cand.decision === 'FAILED' ? 'selected' : ''}>❌ ไม่ผ่าน</option>
+            </select>
+          `
+          : `<span class="inline-flex px-2 py-0.5 rounded-lg text-[10px] font-bold ${decInfo.cls}">${decInfo.label}</span>`;
+
+        const promotedBadge = cand.promoted_member_id
+          ? `<span class="inline-flex px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-mono">เข้าทำเนียบแล้ว</span>`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-900/60 transition">
+            <td class="px-3 py-3 font-mono font-bold text-amber-300 whitespace-nowrap">${escapeHtml(cand.candidate_code)}</td>
+            <td class="px-3 py-3">
+              <div class="flex items-center gap-2.5 min-w-[200px]">
+                ${photoHtml}
+                <div class="min-w-0">
+                  <div class="font-bold text-white truncate">${escapeHtml(cand.first_name)} ${escapeHtml(cand.last_name)}</div>
+                  <div class="text-[11px] text-slate-400 truncate">
+                    (${escapeHtml(cand.nickname)}) • ชั้น ${escapeHtml(cand.grade_class)}${cand.student_no !== null && cand.student_no !== undefined ? ` เลขที่ ${escapeHtml(cand.student_no)}` : ''}
+                  </div>
+                  ${promotedBadge}
+                </div>
+              </div>
+            </td>
+            ${critCells}
+            <td class="px-3 py-3 text-center whitespace-nowrap">
+              <div class="text-sm font-mono font-black text-amber-300">${cand.totalScore} <span class="text-[10px] text-slate-500">/ ${cand.maxTotalScore}</span></div>
+              <div class="w-20 mx-auto mt-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-amber-400" style="width:${Math.min(100, cand.percent || 0)}%"></div>
+              </div>
+            </td>
+            <td class="px-3 py-3 text-center whitespace-nowrap">${decisionCell}</td>
+            <td class="px-3 py-3 text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="openCandidateHistory('${escapeHtml(cand.id)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-[11px] font-semibold transition">
+                  📜 ประวัติ (${cand.historyCount || 0})
+                </button>
+                ${canManage ? `
+                  <button type="button" onclick="openCandidateModalForDetailEdit('${escapeHtml(cand.id)}')" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]" title="แก้ไขข้อมูล">✏️</button>
+                  <button type="button" onclick="deleteDetailCandidate('${escapeHtml(cand.id)}')" class="px-2 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-[11px]" title="ลบ">🗑️</button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==========================================================
+    // 4-STEP WIZARD LOGIC
+    // ==========================================================
+    async function openWizard() {
+      wizardState.step = 1;
+      wizardState.titleManuallyEdited = false;
+      wizardState.description = '';
+      wizardState.candidates = [];
+      wizardState.criteria = [
+        { name: 'ข้อเขียน', scoring_mode: 'SINGLE', max_score: 50 },
+        { name: 'ภาคปฏิบัติ', scoring_mode: 'AVERAGE', max_score: 30 },
+        { name: 'สัมภาษณ์และบุคลิกภาพ', scoring_mode: 'AVERAGE', max_score: 20 }
+      ];
+
+      document.getElementById('wiz-description').value = '';
+      document.getElementById('wizard-modal').classList.remove('hidden');
+      renderWizardStep();
+
+      try {
+        const data = await apiFetch('/api/recruitment/next-generation');
+        wizardState.isFirstEvent = Boolean(data.isFirstEvent);
+        wizardState.latestGeneration = data.latestGeneration;
+        const hintEl = document.getElementById('wiz-gen-hint');
+
+        if (data.isFirstEvent) {
+          wizardState.generation_no = '';
+          document.getElementById('wiz-generation').value = '';
+          document.getElementById('wiz-title').value = '';
+          hintEl.textContent = '🌱 ยังไม่มีรอบสอบก่อนหน้าในฐานข้อมูล — กรุณากรอกเลขเจเนอเรชัน (รุ่น) เริ่มต้นด้วยตนเอง รอบถัดไปเว็บจะ +1 ให้อัตโนมัติ';
+        } else {
+          wizardState.generation_no = String(data.nextGeneration);
+          document.getElementById('wiz-generation').value = wizardState.generation_no;
+          wizardState.title = `สอบเข้าสารวัตรนักเรียน รุ่นที่ ${data.nextGeneration}`;
+          document.getElementById('wiz-title').value = wizardState.title;
+          hintEl.textContent = `⚡ คำนวณอัตโนมัติ: รุ่นล่าสุดในระบบคือ รุ่นที่ ${data.latestGeneration} → รุ่นถัดไปคือ รุ่นที่ ${data.nextGeneration} (สามารถแก้ไขตัวเลขเองได้)`;
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function closeWizard() {
+      document.getElementById('wizard-modal').classList.add('hidden');
+    }
+
+    function onWizardGenerationInput() {
+      const val = document.getElementById('wiz-generation').value.trim();
+      wizardState.generation_no = val;
+      if (!wizardState.titleManuallyEdited) {
+        const nextTitle = val ? `สอบเข้าสารวัตรนักเรียน รุ่นที่ ${val}` : '';
+        wizardState.title = nextTitle;
+        document.getElementById('wiz-title').value = nextTitle;
+      }
+    }
+
+    function goWizardStep(stepNum) {
+      wizardState.step = stepNum;
+      renderWizardStep();
+    }
+
+    function nextWizardStep() {
+      if (wizardState.step === 1) {
+        const gen = parseInt(document.getElementById('wiz-generation').value, 10);
+        const title = document.getElementById('wiz-title').value.trim();
+        if (!Number.isInteger(gen) || gen <= 0) {
+          showToast('กรุณากรอกเลขเจเนอเรชัน (รุ่น) เป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป', 'error');
+          return;
+        }
+        wizardState.generation_no = String(gen);
+        wizardState.title = title || `สอบเข้าสารวัตรนักเรียน รุ่นที่ ${gen}`;
+        wizardState.description = document.getElementById('wiz-description').value.trim();
+      }
+
+      if (wizardState.step === 3) {
+        syncWizardCriteriaFromDom();
+        if (!validateCriteriaDraft(wizardState.criteria)) return;
+      }
+
+      if (wizardState.step < 4) {
+        wizardState.step += 1;
+        renderWizardStep();
+      }
+    }
+
+    function prevWizardStep() {
+      if (wizardState.step === 3) syncWizardCriteriaFromDom();
+      if (wizardState.step > 1) {
+        wizardState.step -= 1;
+        renderWizardStep();
+      } else {
+        closeWizard();
+      }
+    }
+
+    function renderWizardStep() {
+      for (let i = 1; i <= 4; i++) {
+        const stepDiv = document.getElementById(`wizard-step-${i}`);
+        const pill = document.getElementById(`wizard-step-pill-${i}`);
+        if (i === wizardState.step) {
+          stepDiv.classList.remove('hidden');
+          pill.className = 'px-2 py-1.5 rounded-xl border text-center font-bold bg-amber-500/20 border-amber-400 text-amber-300';
+        } else if (i < wizardState.step) {
+          stepDiv.classList.add('hidden');
+          pill.className = 'px-2 py-1.5 rounded-xl border text-center font-semibold bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+        } else {
+          stepDiv.classList.add('hidden');
+          pill.className = 'px-2 py-1.5 rounded-xl border text-center font-medium bg-slate-900 border-slate-800 text-slate-500';
+        }
+      }
+
+      document.getElementById('btn-wiz-prev').textContent = wizardState.step === 1 ? 'ปิด' : '← ย้อนกลับ';
+      if (wizardState.step === 4) {
+        document.getElementById('btn-wiz-next').classList.add('hidden');
+        document.getElementById('btn-wiz-submit').classList.remove('hidden');
+        renderWizardReview();
+      } else {
+        document.getElementById('btn-wiz-next').classList.remove('hidden');
+        document.getElementById('btn-wiz-submit').classList.add('hidden');
+      }
+
+      if (wizardState.step === 2) renderWizardCandidates();
+      if (wizardState.step === 3) renderWizardCriteria();
+    }
+
+    function renderWizardCandidates() {
+      document.getElementById('wiz-cand-count').textContent = String(wizardState.candidates.length);
+      const emptyEl = document.getElementById('wiz-cand-empty');
+      const listEl = document.getElementById('wiz-cand-list');
+
+      if (wizardState.candidates.length === 0) {
+        emptyEl.classList.remove('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      const gen = wizardState.generation_no || '?';
+
+      listEl.innerHTML = wizardState.candidates.map((c, idx) => {
+        const preview = c.photo_base64
+          ? `<img src="${c.photo_base64}" alt="${escapeHtml(c.first_name)}" class="w-14 h-16 rounded-xl object-cover border border-slate-700 flex-shrink-0">`
+          : `<div class="w-14 h-16 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl flex-shrink-0">👤</div>`;
+        return `
+          <div class="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center gap-3">
+            ${preview}
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-mono text-amber-400">G${escapeHtml(gen)}-${String(idx + 1).padStart(3, '0')}</div>
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)}</div>
+              <div class="text-[11px] text-slate-400 truncate">(${escapeHtml(c.nickname)}) • ชั้น ${escapeHtml(c.grade_class)}</div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <button type="button" onclick="openCandidateModalForWizardEdit(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">✏️</button>
+              <button type="button" onclick="removeWizardCandidate(${idx})" class="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-[11px]">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeWizardCandidate(idx) {
+      wizardState.candidates.splice(idx, 1);
+      renderWizardCandidates();
+    }
+
+    function renderWizardCriteria() {
+      const container = document.getElementById('wiz-criteria-list');
+      container.innerHTML = wizardState.criteria.map((c, idx) => `
+        <div class="wiz-crit-row p-3 rounded-2xl bg-slate-950/90 border border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-5">
+            <label class="block text-[10px] text-slate-400 mb-1">ชื่อหมวดหมู่การทดสอบ #${idx + 1}</label>
+            <input type="text" data-field="name" value="${escapeHtml(c.name)}" placeholder="เช่น ข้อเขียน / ภาคปฏิบัติ" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] text-slate-400 mb-1">คะแนนเต็ม</label>
+            <input type="number" data-field="max_score" min="1" step="0.5" value="${escapeHtml(c.max_score)}" oninput="updateWizardCriteriaTotal()" class="w-full bg-black border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-cyan-400">
+          </div>
+          <div class="sm:col-span-4">
+            <label class="block text-[10px] text-slate-400 mb-1">วิธีคิดคะแนนกรรมการ</label>
+            <select data-field="scoring_mode" class="w-full bg-black border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400">
+              <option value="SINGLE" ${c.scoring_mode === 'SINGLE' ? 'selected' : ''}>🎯 คะแนนกลางช่องเดียว (SINGLE)</option>
+              <option value="AVERAGE" ${c.scoring_mode === 'AVERAGE' ? 'selected' : ''}>👥 เฉลี่ยกรรมการทุกคน (AVERAGE)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-1 flex justify-end">
+            <button type="button" onclick="removeWizardCriterion(${idx})" class="px-2.5 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-xs" title="ลบหมวดหมู่">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+      updateWizardCriteriaTotal();
+    }
+
+    function syncWizardCriteriaFromDom() {
+      const rows = document.querySelectorAll('#wiz-criteria-list .wiz-crit-row');
+      wizardState.criteria = Array.from(rows).map((row, idx) => ({
+        name: row.querySelector('[data-field="name"]').value.trim(),
+        max_score: Number(row.querySelector('[data-field="max_score"]').value) || 0,
+        scoring_mode: row.querySelector('[data-field="scoring_mode"]').value,
+        sort_order: idx
+      }));
+    }
+
+    function updateWizardCriteriaTotal() {
+      const inputs = document.querySelectorAll('#wiz-criteria-list [data-field="max_score"]');
+      let total = 0;
+      inputs.forEach((inp) => {
+        const val = Number(inp.value);
+        if (Number.isFinite(val) && val > 0) total += val;
+      });
+      document.getElementById('wiz-criteria-total').textContent = `${Math.round(total * 100) / 100} คะแนน`;
+    }
+
+    function addWizardCriterionRow() {
+      syncWizardCriteriaFromDom();
+      wizardState.criteria.push({ name: '', scoring_mode: 'AVERAGE', max_score: 20 });
+      renderWizardCriteria();
+    }
+
+    function addPresetCriterion(name, maxScore, mode) {
+      syncWizardCriteriaFromDom();
+      wizardState.criteria.push({ name, max_score: maxScore, scoring_mode: mode });
+      renderWizardCriteria();
+    }
+
+    function removeWizardCriterion(idx) {
+      syncWizardCriteriaFromDom();
+      if (wizardState.criteria.length <= 1) {
+        showToast('ต้องมีหมวดหมู่การทดสอบอย่างน้อย 1 หมวด', 'error');
+        return;
+      }
+      wizardState.criteria.splice(idx, 1);
+      renderWizardCriteria();
+    }
+
+    function validateCriteriaDraft(list) {
+      if (!Array.isArray(list) || list.length === 0) {
+        showToast('กรุณาเพิ่มหมวดหมู่การทดสอบอย่างน้อย 1 หมวด', 'error');
+        return false;
+      }
+      for (let i = 0; i < list.length; i++) {
+        if (!list[i].name) {
+          showToast(`กรุณากรอกชื่อหมวดหมู่การทดสอบแถวที่ ${i + 1}`, 'error');
+          return false;
+        }
+        if (!Number.isFinite(Number(list[i].max_score)) || Number(list[i].max_score) <= 0) {
+          showToast(`คะแนนเต็มของหมวด "${list[i].name}" ต้องมากกว่า 0`, 'error');
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function renderWizardReview() {
+      const gen = wizardState.generation_no;
+      const totalMax = wizardState.criteria.reduce((sum, c) => sum + Number(c.max_score || 0), 0);
+
+      const criteriaRowsHtml = wizardState.criteria.map((c, idx) => `
+        <tr class="border-b border-slate-800/70">
+          <td class="px-3 py-2 font-mono text-slate-400">${idx + 1}</td>
+          <td class="px-3 py-2 font-semibold text-white">${escapeHtml(c.name)}</td>
+          <td class="px-3 py-2 text-slate-300">${c.scoring_mode === 'SINGLE' ? '🎯 คะแนนกลางช่องเดียว' : '👥 เฉลี่ยกรรมการทุกคน'}</td>
+          <td class="px-3 py-2 text-right font-mono font-bold text-amber-300">${escapeHtml(c.max_score)}</td>
+        </tr>
+      `).join('');
+
+      const candCardsHtml = wizardState.candidates.length === 0
+        ? `<div class="text-xs text-slate-400 py-3">ยังไม่มีรายชื่อผู้เข้าสอบ (สามารถกดเพิ่มหลังสร้างอีเวนต์ได้)</div>`
+        : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${wizardState.candidates.map((c, idx) => `
+            <div class="p-2.5 rounded-xl bg-black/50 border border-slate-800 flex items-center gap-2.5">
+              ${c.photo_base64
+                ? `<img src="${c.photo_base64}" class="w-10 h-12 rounded-lg object-cover border border-slate-700 flex-shrink-0">`
+                : `<div class="w-10 h-12 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">👤</div>`
+              }
+              <div class="min-w-0">
+                <div class="text-[10px] font-mono text-amber-400">G${escapeHtml(gen)}-${String(idx + 1).padStart(3, '0')}</div>
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)} (${escapeHtml(c.nickname)})</div>
+                <div class="text-[11px] text-slate-400 truncate">ชั้น ${escapeHtml(c.grade_class)}${c.student_no ? ` • เลขที่ ${escapeHtml(c.student_no)}` : ''}${c.phone_number ? ` • ${escapeHtml(c.phone_number)}` : ''}</div>
+              </div>
+            </div>
+          `).join('')}</div>`;
+
+      document.getElementById('wiz-review-content').innerHTML = `
+        <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-amber-300 uppercase font-mono">1. ข้อมูลอีเวนต์และเจเนอเรชัน</h4>
+            <button type="button" onclick="goWizardStep(1)" class="text-[11px] text-cyan-400 hover:underline">แก้ไข</button>
+          </div>
+          <div class="text-sm font-bold text-white">${escapeHtml(wizardState.title)} <span class="ml-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-xs font-mono">รุ่นที่ ${escapeHtml(gen)}</span></div>
+          ${wizardState.description ? `<p class="text-xs text-slate-400">${escapeHtml(wizardState.description)}</p>` : ''}
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-cyan-300 uppercase font-mono">3. หมวดหมู่การทดสอบ (รวม ${Math.round(totalMax * 100) / 100} คะแนน)</h4>
+            <button type="button" onclick="goWizardStep(3)" class="text-[11px] text-cyan-400 hover:underline">แก้ไข</button>
+          </div>
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="px-3 py-1.5 text-left">#</th>
+                <th class="px-3 py-1.5 text-left">หมวดหมู่</th>
+                <th class="px-3 py-1.5 text-left">รูปแบบคะแนน</th>
+                <th class="px-3 py-1.5 text-right">คะแนนเต็ม</th>
+              </tr>
+            </thead>
+            <tbody>${criteriaRowsHtml}</tbody>
+          </table>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold text-emerald-300 uppercase font-mono">2. รายชื่อสมาชิกผู้เข้าสอบ (${wizardState.candidates.length} คน)</h4>
+            <button type="button" onclick="goWizardStep(2)" class="text-[11px] text-cyan-400 hover:underline">แก้ไข</button>
+          </div>
+          ${candCardsHtml}
+        </div>
+      `;
+    }
+
+    async function submitWizardEvent() {
+      const btn = document.getElementById('btn-wiz-submit');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+      try {
+        const res = await apiFetch('/api/recruitment/events', {
+          method: 'POST',
+          body: JSON.stringify({
+            generation_no: parseInt(wizardState.generation_no, 10),
+            title: wizardState.title,
+            description: wizardState.description,
+            criteria: wizardState.criteria,
+            candidates: wizardState.candidates
+          })
+        });
+        closeWizard();
+        showToast(`เปิดอีเวนต์สอบเข้าสารวัตร รุ่นที่ ${res.event.generation_no} สำเร็จ!`, 'success');
+        await openEventDetail(res.event.id);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ ยืนยันสร้างอีเวนต์';
+      }
+    }
+
+    // ==========================================================
+    // CANDIDATE MODAL + LIVE CAMERA + CROPPER
+    // ==========================================================
+    function openCandidateModalBase({ mode, title, cand = null, editIndex = null, editId = null }) {
+      candModalState.mode = mode;
+      candModalState.editIndex = editIndex;
+      candModalState.editId = editId;
+      candModalState.photoDataUrl = cand?.photo_base64 || null;
+      candModalState.existingPhotoUrl = cand?.profile_image_url || null;
+
+      document.getElementById('cand-modal-title').textContent = title;
+      document.getElementById('cand-first-name').value = cand?.first_name || '';
+      document.getElementById('cand-last-name').value = cand?.last_name || '';
+      document.getElementById('cand-nickname').value = cand?.nickname || '';
+      document.getElementById('cand-grade-class').value = cand?.grade_class || '';
+      document.getElementById('cand-student-no').value = cand?.student_no ?? '';
+      document.getElementById('cand-phone').value = cand?.phone_number || '';
+      document.getElementById('cand-notes').value = cand?.notes || '';
+      document.getElementById('cand-photo-file').value = '';
+
+      stopCandidateCamera();
+      destroyCandidateCropper();
+      updateCandidatePhotoPreview();
+      document.getElementById('candidate-form-modal').classList.remove('hidden');
+    }
+
+    function openCandidateModalForWizard() {
+      openCandidateModalBase({ mode: 'wizard', title: '👤 เพิ่มสมาชิกผู้เข้าสอบ' });
+    }
+
+    function openCandidateModalForWizardEdit(idx) {
+      openCandidateModalBase({
+        mode: 'wizard',
+        title: '✏️ แก้ไขข้อมูลผู้เข้าสอบ',
+        cand: wizardState.candidates[idx],
+        editIndex: idx
+      });
+    }
+
+    function openCandidateModalForDetail() {
+      openCandidateModalBase({ mode: 'api', title: '👤 เพิ่มสมาชิกผู้เข้าสอบเข้ารอบนี้' });
+    }
+
+    function openCandidateModalForDetailEdit(candidateId) {
+      const cand = (state.currentEventData?.candidates || []).find(c => c.id === candidateId);
+      if (!cand) return;
+      openCandidateModalBase({
+        mode: 'api',
+        title: `✏️ แก้ไขผู้เข้าสอบ ${cand.candidate_code}`,
+        cand,
+        editId: candidateId
+      });
+    }
+
+    function closeCandidateModal() {
+      stopCandidateCamera();
+      destroyCandidateCropper();
+      document.getElementById('candidate-form-modal').classList.add('hidden');
+    }
+
+    function updateCandidatePhotoPreview() {
+      const src = candModalState.photoDataUrl || candModalState.existingPhotoUrl;
+      const img = document.getElementById('cand-photo-preview');
+      const ph = document.getElementById('cand-photo-placeholder');
+      const clearBtn = document.getElementById('btn-cand-clear-photo');
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        clearBtn.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function clearCandidatePhoto() {
+      candModalState.photoDataUrl = null;
+      candModalState.existingPhotoUrl = null;
+      updateCandidatePhotoPreview();
+    }
+
+    async function startCandidateCamera() {
+      destroyCandidateCropper();
+      stopCandidateCamera();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('เบราว์เซอร์ไม่รองรับการเปิดกล้องโดยตรง กรุณาใช้ปุ่ม "เลือกรูป" แทน', 'error');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: candModalState.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        candModalState.stream = stream;
+        const video = document.getElementById('cand-camera-video');
+        video.srcObject = stream;
+        document.getElementById('cand-camera-box').classList.remove('hidden');
+      } catch (err) {
+        showToast('ไม่สามารถเปิดกล้องได้: ' + err.message, 'error');
+      }
+    }
+
+    async function switchCandidateCamera() {
+      candModalState.facingMode = candModalState.facingMode === 'user' ? 'environment' : 'user';
+      await startCandidateCamera();
+    }
+
+    function stopCandidateCamera() {
+      if (candModalState.stream) {
+        try {
+          candModalState.stream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        candModalState.stream = null;
+      }
+      const video = document.getElementById('cand-camera-video');
+      if (video) video.srcObject = null;
+      document.getElementById('cand-camera-box')?.classList.add('hidden');
+    }
+
+    function captureCandidatePhoto() {
+      const video = document.getElementById('cand-camera-video');
+      if (!video || !video.videoWidth) {
+        showToast('กล้องยังไม่พร้อม กรุณารอสักครู่', 'error');
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      stopCandidateCamera();
+      openCandidateCropper(dataUrl);
+    }
+
+    function handleCandidateFileSelected(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      stopCandidateCamera();
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (e.target?.result) openCandidateCropper(String(e.target.result));
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openCandidateCropper(imageSrc) {
+      destroyCandidateCropper();
+      const box = document.getElementById('cand-crop-box');
+      const img = document.getElementById('cand-crop-img');
+      img.src = imageSrc;
+      box.classList.remove('hidden');
+
+      if (typeof Cropper === 'function') {
+        candModalState.cropper = new Cropper(img, {
+          aspectRatio: 3 / 4,
+          viewMode: 1,
+          autoCropArea: 0.9
+        });
+      } else {
+        candModalState.photoDataUrl = imageSrc;
+        box.classList.add('hidden');
+        updateCandidatePhotoPreview();
+      }
+    }
+
+    function cropperRotate(deg) {
+      if (candModalState.cropper) candModalState.cropper.rotate(deg);
+    }
+
+    function destroyCandidateCropper() {
+      if (candModalState.cropper) {
+        candModalState.cropper.destroy();
+        candModalState.cropper = null;
+      }
+      document.getElementById('cand-crop-box')?.classList.add('hidden');
+    }
+
+    function cancelCandidateCrop() {
+      destroyCandidateCropper();
+    }
+
+    function confirmCandidateCrop() {
+      if (candModalState.cropper) {
+        const canvas = candModalState.cropper.getCroppedCanvas({
+          width: 480,
+          height: 640,
+          imageSmoothingQuality: 'high'
+        });
+        candModalState.photoDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      }
+      destroyCandidateCropper();
+      updateCandidatePhotoPreview();
+    }
+
+    async function saveCandidateForm(e) {
+      e.preventDefault();
+      const payload = {
+        first_name: document.getElementById('cand-first-name').value.trim(),
+        last_name: document.getElementById('cand-last-name').value.trim(),
+        nickname: document.getElementById('cand-nickname').value.trim(),
+        grade_class: document.getElementById('cand-grade-class').value.trim(),
+        student_no: document.getElementById('cand-student-no').value.trim() || null,
+        phone_number: document.getElementById('cand-phone').value.trim() || null,
+        notes: document.getElementById('cand-notes').value.trim() || null,
+        photo_base64: candModalState.photoDataUrl || null,
+        profile_image_url: candModalState.photoDataUrl ? null : candModalState.existingPhotoUrl
+      };
+
+      if (!payload.first_name || !payload.last_name || !payload.nickname || !payload.grade_class) {
+        showToast('กรุณากรอกชื่อ, นามสกุล, ชื่อเล่น และชั้น/ห้อง ให้ครบถ้วน', 'error');
+        return;
+      }
+
+      if (candModalState.mode === 'wizard') {
+        if (candModalState.editIndex !== null) {
+          wizardState.candidates[candModalState.editIndex] = payload;
+        } else {
+          wizardState.candidates.push(payload);
+        }
+        closeCandidateModal();
+        renderWizardCandidates();
+        showToast('บันทึกข้อมูลผู้เข้าสอบแล้ว', 'success');
+        return;
+      }
+
+      const btn = document.getElementById('btn-cand-save');
+      btn.disabled = true;
+      try {
+        const eventId = state.currentEventData.event.id;
+        if (candModalState.editId) {
+          await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}/candidates/${encodeURIComponent(candModalState.editId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+          });
+          showToast('อัปเดตข้อมูลผู้เข้าสอบสำเร็จ', 'success');
+        } else {
+          await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}/candidates`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+          });
+          showToast('เพิ่มผู้เข้าสอบเข้ารอบนี้สำเร็จ', 'success');
+        }
+        closeCandidateModal();
+        await openEventDetail(eventId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteDetailCandidate(candidateId) {
+      if (!confirm('ยืนยันลบผู้เข้าสอบรายนี้ (คะแนนและประวัติของรายนี้จะถูกลบด้วย)?')) return;
+      try {
+        const eventId = state.currentEventData.event.id;
+        await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}/candidates/${encodeURIComponent(candidateId)}`, {
+          method: 'DELETE'
+        });
+        showToast('ลบผู้เข้าสอบแล้ว', 'success');
+        await openEventDetail(eventId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // ==========================================================
+    // SCORING MODAL & IMMUTABLE HISTORY DRAWER
+    // ==========================================================
+    function openScoreModal(candidateId, criterionId) {
+      const data = state.currentEventData;
+      if (!data) return;
+      const cand = data.candidates.find(c => c.id === candidateId);
+      const crit = data.criteria.find(c => c.id === criterionId);
+      if (!cand || !crit) return;
+
+      state.scoreTarget = { candidateId, criterionId, cand, crit };
+      const cell = cand.criterionScores?.[criterionId] || {};
+
+      document.getElementById('score-modal-subtitle').textContent =
+        `${cand.candidate_code} • ${cand.first_name} ${cand.last_name} (${cand.nickname}) | หมวด: ${crit.name}`;
+      document.getElementById('score-max-label').textContent = `(เต็ม ${crit.max_score} คะแนน)`;
+
+      const modeBanner = document.getElementById('score-mode-banner');
+      if (crit.scoring_mode === 'SINGLE') {
+        modeBanner.className = 'p-2.5 rounded-xl text-[11px] border bg-cyan-950/50 border-cyan-500/35 text-cyan-200';
+        modeBanner.textContent = '🎯 โหมดคะแนนกลางช่องเดียว: หากแก้ไขจะอัปเดตตัวเลขกลางทันที พร้อมบันทึกประวัติว่าใครเป็นผู้ให้/แก้ไข';
+      } else {
+        modeBanner.className = 'p-2.5 rounded-xl text-[11px] border bg-violet-950/50 border-violet-500/35 text-violet-200';
+        modeBanner.textContent = '👥 โหมดเฉลี่ยกรรมการทุกคน: คะแนนนี้บันทึกในชื่อของคุณและนำไปเฉลี่ยร่วมกับกรรมการท่านอื่นในตาราง';
+      }
+
+      const myId = window.currentUser?.id;
+      let existingEntry = null;
+      if (crit.scoring_mode === 'SINGLE') {
+        existingEntry = cell.entries?.[0] || null;
+      } else if (myId) {
+        existingEntry = (cell.entries || []).find(e => String(e.evaluator_id) === String(myId)) || null;
+      }
+
+      const scoreInput = document.getElementById('score-input-value');
+      scoreInput.max = String(crit.max_score);
+      scoreInput.value = existingEntry ? String(existingEntry.score) : '';
+      document.getElementById('score-input-recommendation').value = existingEntry?.recommendation || '';
+      document.getElementById('score-input-reason').value = existingEntry?.reason || '';
+      document.getElementById('score-input-notes').value = existingEntry?.notes || '';
+
+      document.getElementById('score-modal').classList.remove('hidden');
+      scoreInput.focus();
+    }
+
+    function closeScoreModal() {
+      state.scoreTarget = null;
+      document.getElementById('score-modal').classList.add('hidden');
+    }
+
+    async function submitScoreForm(e) {
+      e.preventDefault();
+      if (!state.scoreTarget) return;
+      const btn = document.getElementById('btn-score-save');
+      btn.disabled = true;
+
+      try {
+        const eventId = state.currentEventData.event.id;
+        await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}/scores`, {
+          method: 'POST',
+          body: JSON.stringify({
+            candidate_id: state.scoreTarget.candidateId,
+            criterion_id: state.scoreTarget.criterionId,
+            score: Number(document.getElementById('score-input-value').value),
+            recommendation: document.getElementById('score-input-recommendation').value.trim(),
+            reason: document.getElementById('score-input-reason').value.trim(),
+            notes: document.getElementById('score-input-notes').value.trim()
+          })
+        });
+        closeScoreModal();
+        showToast('บันทึกคะแนนและประวัติเรียบร้อย', 'success');
+        await openEventDetail(eventId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function openCandidateHistory(candidateId) {
+      try {
+        const data = await apiFetch(`/api/recruitment/candidates/${encodeURIComponent(candidateId)}/history`);
+        state.historyData = data;
+        const c = data.candidate;
+        document.getElementById('hist-cand-photo').src = c.profile_image_url || '/assets/logo.png';
+        document.getElementById('hist-cand-name').textContent = `${c.candidate_code} • ${c.first_name} ${c.last_name} (${c.nickname})`;
+        document.getElementById('hist-cand-meta').textContent =
+          `ชั้น ${c.grade_class}${c.student_no !== null && c.student_no !== undefined ? ` • เลขที่ ${c.student_no}` : ''}${c.phone_number ? ` • โทร ${c.phone_number}` : ''}`;
+
+        renderHistoryPanels();
+        switchHistoryTab('scores');
+        document.getElementById('history-drawer').classList.remove('hidden');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function closeHistoryDrawer() {
+      document.getElementById('history-drawer').classList.add('hidden');
+    }
+
+    function switchHistoryTab(tab) {
+      const isScores = tab === 'scores';
+      document.getElementById('hist-panel-scores').classList.toggle('hidden', !isScores);
+      document.getElementById('hist-panel-logs').classList.toggle('hidden', isScores);
+      document.getElementById('hist-tab-scores').className = isScores
+        ? 'px-3 py-2 text-xs font-bold border-b-2 border-amber-400 text-amber-300'
+        : 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400';
+      document.getElementById('hist-tab-logs').className = !isScores
+        ? 'px-3 py-2 text-xs font-bold border-b-2 border-amber-400 text-amber-300'
+        : 'px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400';
+    }
+
+    function renderHistoryPanels() {
+      const { criteria = [], scores = [], logs = [] } = state.historyData || {};
+
+      const scoresHtml = criteria.map((crit) => {
+        const critScores = scores.filter(s => s.criterion_id === crit.id);
+        const modeTxt = crit.scoring_mode === 'SINGLE' ? '🎯 คะแนนกลาง' : '👥 เฉลี่ยกรรมการ';
+        const itemsHtml = critScores.length === 0
+          ? `<div class="text-xs text-slate-500 py-2">ยังไม่มีการให้คะแนนในหมวดนี้</div>`
+          : critScores.map(s => `
+              <div class="p-3 rounded-xl bg-black/50 border border-slate-800 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-bold text-white">${escapeHtml(s.evaluator_name)}</span>
+                    <span class="ml-1.5 px-2 py-0.5 rounded bg-slate-800 text-[10px] text-amber-300">${escapeHtml(s.evaluator_role)}</span>
+                  </div>
+                  <span class="text-sm font-mono font-black text-cyan-300">${escapeHtml(s.score)} / ${escapeHtml(crit.max_score)}</span>
+                </div>
+                ${s.recommendation ? `<div class="text-xs text-emerald-300"><strong>คำแนะนำ:</strong> ${escapeHtml(s.recommendation)}</div>` : ''}
+                ${s.reason ? `<div class="text-xs text-slate-300"><strong>เหตุผล:</strong> ${escapeHtml(s.reason)}</div>` : ''}
+                ${s.notes ? `<div class="text-xs text-slate-400"><strong>หมายเหตุ:</strong> ${escapeHtml(s.notes)}</div>` : ''}
+                <div class="text-[10px] text-slate-500">${formatThaiDateTime(s.updated_at)}</div>
+              </div>
+            `).join('');
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-bold text-white">${escapeHtml(crit.name)} <span class="text-slate-400 font-normal">(${modeTxt})</span></div>
+              <div class="text-[11px] font-mono text-amber-300">เต็ม ${escapeHtml(crit.max_score)}</div>
+            </div>
+            ${itemsHtml}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('hist-panel-scores').innerHTML = scoresHtml || '<div class="text-xs text-slate-400">ยังไม่มีหมวดหมู่คะแนน</div>';
+
+      const logsHtml = logs.length === 0
+        ? '<div class="text-center py-8 text-xs text-slate-400">ยังไม่มีประวัติการให้คะแนน</div>'
+        : logs.map((log) => {
+            const actionBadge = log.action_type === 'UPDATE'
+              ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-mono">แก้ไข: ${escapeHtml(log.previous_score)} → ${escapeHtml(log.new_score)}</span>`
+              : `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">ให้คะแนนใหม่: ${escapeHtml(log.new_score)}</span>`;
+            return `
+              <div class="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-1.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="text-xs font-bold text-white">
+                    ${escapeHtml(log.evaluator_name)}
+                    <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-amber-300">${escapeHtml(log.evaluator_role)}</span>
+                  </div>
+                  ${actionBadge}
+                </div>
+                <div class="text-[11px] text-cyan-300 font-semibold">หมวด: ${escapeHtml(log.criterion_name)}</div>
+                ${log.recommendation ? `<div class="text-xs text-emerald-300"><strong>คำแนะนำ:</strong> ${escapeHtml(log.recommendation)}</div>` : ''}
+                ${log.reason ? `<div class="text-xs text-slate-300"><strong>เหตุผล:</strong> ${escapeHtml(log.reason)}</div>` : ''}
+                ${log.notes ? `<div class="text-xs text-slate-400"><strong>หมายเหตุ:</strong> ${escapeHtml(log.notes)}</div>` : ''}
+                <div class="text-[10px] text-slate-500">${formatThaiDateTime(log.created_at)}</div>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('hist-panel-logs').innerHTML = logsHtml;
+    }
+
+    // ==========================================================
+    // DECISION, EDIT EVENT & PROMOTION
+    // ==========================================================
+    async function updateCandidateDecision(candidateId, decision) {
+      try {
+        await apiFetch(`/api/recruitment/candidates/${encodeURIComponent(candidateId)}/decision`, {
+          method: 'PATCH',
+          body: JSON.stringify({ decision })
+        });
+        const cand = (state.currentEventData?.candidates || []).find(c => c.id === candidateId);
+        if (cand) cand.decision = decision;
+        showToast('อัปเดตผลการตัดสินแล้ว', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+        await openEventDetail(state.currentEventData.event.id);
+      }
+    }
+
+    function openEventEditModal() {
+      const data = state.currentEventData;
+      if (!data) return;
+      document.getElementById('edit-ev-title').value = data.event.title || '';
+      document.getElementById('edit-ev-status').value = data.event.status || 'OPEN';
+      document.getElementById('edit-ev-description').value = data.event.description || '';
+      state.editCriteriaDraft = (data.criteria || []).map(c => ({ ...c }));
+      renderEditCriteriaList();
+      document.getElementById('event-edit-modal').classList.remove('hidden');
+    }
+
+    function closeEventEditModal() {
+      document.getElementById('event-edit-modal').classList.add('hidden');
+    }
+
+    function renderEditCriteriaList() {
+      const list = document.getElementById('edit-ev-criteria-list');
+      list.innerHTML = state.editCriteriaDraft.map((c, idx) => `
+        <div class="edit-crit-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-black/50 border border-slate-800" data-crit-id="${escapeHtml(c.id || '')}">
+          <input type="text" data-field="name" value="${escapeHtml(c.name)}" class="sm:col-span-5 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+          <input type="number" data-field="max_score" min="1" step="0.5" value="${escapeHtml(c.max_score)}" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-amber-300">
+          <select data-field="scoring_mode" class="sm:col-span-4 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+            <option value="SINGLE" ${c.scoring_mode === 'SINGLE' ? 'selected' : ''}>🎯 คะแนนกลาง (SINGLE)</option>
+            <option value="AVERAGE" ${c.scoring_mode === 'AVERAGE' ? 'selected' : ''}>👥 เฉลี่ยกรรมการ (AVERAGE)</option>
+          </select>
+          <button type="button" onclick="removeEditCriterionRow(${idx})" class="sm:col-span-1 px-2 py-1.5 rounded-lg bg-rose-950/70 text-rose-300 text-xs">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    function syncEditCriteriaFromDom() {
+      const rows = document.querySelectorAll('#edit-ev-criteria-list .edit-crit-row');
+      state.editCriteriaDraft = Array.from(rows).map((row, idx) => ({
+        id: row.dataset.critId || undefined,
+        name: row.querySelector('[data-field="name"]').value.trim(),
+        max_score: Number(row.querySelector('[data-field="max_score"]').value) || 0,
+        scoring_mode: row.querySelector('[data-field="scoring_mode"]').value,
+        sort_order: idx
+      }));
+    }
+
+    function addEditCriterionRow() {
+      syncEditCriteriaFromDom();
+      state.editCriteriaDraft.push({ name: '', max_score: 20, scoring_mode: 'AVERAGE' });
+      renderEditCriteriaList();
+    }
+
+    function removeEditCriterionRow(idx) {
+      syncEditCriteriaFromDom();
+      if (state.editCriteriaDraft.length <= 1) {
+        showToast('ต้องมีหมวดหมู่การทดสอบอย่างน้อย 1 หมวด', 'error');
+        return;
+      }
+      state.editCriteriaDraft.splice(idx, 1);
+      renderEditCriteriaList();
+    }
+
+    async function submitEventEdit() {
+      syncEditCriteriaFromDom();
+      if (!validateCriteriaDraft(state.editCriteriaDraft)) return;
+      const btn = document.getElementById('btn-edit-ev-save');
+      btn.disabled = true;
+      try {
+        const eventId = state.currentEventData.event.id;
+        await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: document.getElementById('edit-ev-title').value.trim(),
+            status: document.getElementById('edit-ev-status').value,
+            description: document.getElementById('edit-ev-description').value.trim(),
+            criteria: state.editCriteriaDraft
+          })
+        });
+        closeEventEditModal();
+        showToast('อัปเดตข้อมูลอีเวนต์และหมวดสอบเรียบร้อย', 'success');
+        await openEventDetail(eventId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function openPromoteModal() {
+      const candidates = state.currentEventData?.candidates || [];
+      const eligible = candidates.filter(c => c.decision === 'PASSED' && !c.promoted_member_id);
+      const listEl = document.getElementById('promote-candidate-list');
+      const confirmBtn = document.getElementById('btn-confirm-promote');
+
+      if (eligible.length === 0) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">ยังไม่มีผู้เข้าสอบที่ติดสถานะ "✅ สอบผ่าน" และยังไม่เคยโอนเข้าทำเนียบ (กรุณาเปลี่ยนสถานะผลสอบในตารางเป็น "สอบผ่าน" ก่อน)</div>`;
+        confirmBtn.disabled = true;
+      } else {
+        confirmBtn.disabled = false;
+        listEl.innerHTML = `
+          <div class="text-xs font-semibold text-emerald-300 mb-2">พบผู้สอบผ่านที่พร้อมโอนเข้าทำเนียบ (${eligible.length} คน):</div>
+          ${eligible.map(c => `
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-black/60 border border-slate-800 cursor-pointer">
+              <input type="checkbox" class="promote-cand-check rounded border-slate-600 bg-black text-amber-500" value="${escapeHtml(c.id)}" checked>
+              <span class="text-xs font-mono text-amber-300">${escapeHtml(c.candidate_code)}</span>
+              <span class="text-xs font-bold text-white">${escapeHtml(c.first_name)} ${escapeHtml(c.last_name)} (${escapeHtml(c.nickname)})</span>
+              <span class="ml-auto text-[11px] font-mono text-cyan-300">${c.totalScore} คะแนน</span>
+            </label>
+          `).join('')}
+        `;
+      }
+      document.getElementById('promote-modal').classList.remove('hidden');
+    }
+
+    function closePromoteModal() {
+      document.getElementById('promote-modal').classList.add('hidden');
+    }
+
+    async function submitPromotion() {
+      const checkedIds = Array.from(document.querySelectorAll('.promote-cand-check:checked')).map(el => el.value);
+      if (checkedIds.length === 0) {
+        showToast('กรุณาเลือกผู้สอบผ่านอย่างน้อย 1 คน', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-confirm-promote');
+      btn.disabled = true;
+      try {
+        const eventId = state.currentEventData.event.id;
+        const res = await apiFetch(`/api/recruitment/events/${encodeURIComponent(eventId)}/promote`, {
+          method: 'POST',
+          body: JSON.stringify({
+            candidate_ids: checkedIds,
+            duty_day: document.getElementById('promote-duty-day').value || null,
+            finalize_event: document.getElementById('promote-finalize-check').checked
+          })
+        });
+        closePromoteModal();
+        showToast(`โอนเข้าทำเนียบสำเร็จ ${res.promoted?.length || 0} นาย (เชื่อมรายชื่อเดิม ${res.skippedExisting?.length || 0} นาย)`, 'success');
+        await openEventDetail(eventId);
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==========================================================
+    // INIT & SSE LIVE RELOAD
+    // ==========================================================
+    document.addEventListener('DOMContentLoaded', async () => {
+      const params = new URLSearchParams(window.location.search);
+      const deepEventId = params.get('eventId');
+      await loadEvents();
+      if (deepEventId) {
+        await openEventDetail(deepEventId);
+      }
+
+      try {
+        const sse = new EventSource('/api/events');
+        sse.addEventListener('recruitment', () => {
+          if (state.currentEventData?.event?.id) {
+            openEventDetail(state.currentEventData.event.id);
+          } else {
+            loadEvents();
+          }
+        });
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>

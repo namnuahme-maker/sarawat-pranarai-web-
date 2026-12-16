@@ -45,6 +45,7 @@ const { registerAnalyticsRoutes } = require('./routes/analytics');
 const { registerDispatchRoutes } = require('./routes/dispatch');
 const { registerSearchRoutes } = require('./routes/search');
 const { registerPhotoBgRoutes } = require('./routes/photoBg');
+const { registerRecruitmentRoutes } = require('./routes/recruitment');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -190,6 +191,7 @@ registerSearchRoutes(app, {
   getDispatchLogsFromCache: dispatchHelpers.getDispatchLogsFromCache
 });
 registerPhotoBgRoutes(app, { supabase, auth });
+registerRecruitmentRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot: __dirname });
 
 // HTML page routes
 app.get(['/analytics', '/analytics.html', '/stats-overview', '/records'], auth.requireAuth, (req, res) => {
