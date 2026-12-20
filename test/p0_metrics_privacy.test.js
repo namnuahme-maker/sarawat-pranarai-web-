@@ -51,8 +51,30 @@ function createMockSupabase(initialTables = {}) {
       return true;
     };
 
+    const isUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || ''));
+    const checkUuidFilterError = () => {
+      if (tableName !== 'members') return null;
+      for (const [op, col, val] of filters) {
+        if (op === 'eq' && col === 'id' && !isUuid(val)) {
+          return { message: `invalid input syntax for type uuid: "${val}"` };
+        }
+        if (op === 'or') {
+          const clauses = String(val).split(',').map((s) => s.trim());
+          for (const clause of clauses) {
+            const m = clause.match(/^id\.eq\.(.+)$/);
+            if (m && !isUuid(m[1])) {
+              return { message: `invalid input syntax for type uuid: "${m[1]}"` };
+            }
+          }
+        }
+      }
+      return null;
+    };
+
     const exec = () => {
       if (!tables[tableName]) tables[tableName] = [];
+      const uuidErr = checkUuidFilterError();
+      if (uuidErr) return { data: null, count: 0, error: uuidErr };
       if (pendingInsert) {
         const items = Array.isArray(pendingInsert) ? pendingInsert : [pendingInsert];
         const inserted = items.map((item) => {
@@ -216,6 +238,10 @@ test('P0 unit: role resolution, masking, and public verify minimization', () => 
   assert.ok(!maskedName.includes('ใจดี'), `Expected surname masked, got: ${maskedName}`);
   assert.ok(maskedName.includes('ม.5/1'), `Expected class kept readable, got: ${maskedName}`);
 
+  const maskedNick = p0.maskPersonName('[TS1] นายณิชกานต์ คำไชย (น้ำเหนือ)');
+  assert.ok(!maskedNick.includes('น้ำเหนือ'), `Expected nickname in parens stripped/masked, got: ${maskedNick}`);
+  assert.ok(!maskedNick.includes('คำไชย'), `Expected surname masked, got: ${maskedNick}`);
+
   const sanitizedCase = p0.sanitizeCaseForList({
     case_id: 'CASE-1001',
     category: 'แจ้งเหตุทะเลาะวิวาท',
@@ -264,6 +290,8 @@ test('P0 unit: role resolution, masking, and public verify minimization', () => 
   assert.equal('student_no' in publicMember, false);
   assert.equal('phone_number' in publicMember, false);
   assert.equal('grade_class' in publicMember, false);
+  assert.equal(p0.getRoleLabelTh('MEMBER'), 'สารวัตรนักเรียน');
+  assert.equal(publicMember.role_label, 'สารวัตรนักเรียน');
   assert.equal(publicMember.duty_id, 'M1');
   assert.equal(publicMember.school, 'โรงเรียนพระนารายณ์');
 });
@@ -531,6 +559,7 @@ test('P0 HTTP integration: stats, analytics, executive-brief, cases, claims, ver
     assert.equal('phone_number' in verifyRes.body.member, false);
     assert.equal(verifyRes.body.member.school, 'โรงเรียนพระนารายณ์');
     assert.equal(verifyRes.body.member.duty_id, 'M1');
+    assert.equal(verifyRes.body.member.role_label, 'สารวัตรนักเรียน');
 
     // 9. POST /api/audit/privacy-event requires auth
     const unauthAudit = await httpRequest({

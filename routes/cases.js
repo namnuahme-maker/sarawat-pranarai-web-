@@ -367,7 +367,28 @@ app.get('/api/verify/:id', async (req, res) => {
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)) {
       query = query.eq('id', memberId);
     } else {
-      query = query.or(`duty_id.eq.${memberId},id.eq.${memberId}`);
+      const raw = String(memberId || '').trim();
+      const upper = raw.toUpperCase();
+      const candidates = new Set([raw, upper]);
+      if (/^ThS(\d*)$/i.test(raw)) {
+        const n = raw.replace(/^ThS/i, '');
+        candidates.add(`ThS${n}`);
+        candidates.add(`TSS${n}`);
+        candidates.add(`TsS${n}`);
+      } else if (/^TSS(\d*)$/.test(upper) || /^TsS(\d*)$/.test(raw)) {
+        const n = upper.replace(/^TSS/, '');
+        candidates.add(`ThS${n}`);
+        candidates.add(`TsS${n}`);
+      } else if (/^Th(\d*)$/i.test(raw)) {
+        const n = raw.replace(/^Th/i, '');
+        candidates.add(`Th${n}`);
+        candidates.add(`Ts${n}`);
+      } else if (/^Ts(\d*)$/.test(raw)) {
+        const n = raw.replace(/^Ts/, '');
+        candidates.add(`Th${n}`);
+      }
+      const list = [...candidates].filter(Boolean);
+      query = list.length > 1 ? query.in('duty_id', list) : query.eq('duty_id', list[0]);
     }
 
     const { data: member, error } = await query.maybeSingle();
