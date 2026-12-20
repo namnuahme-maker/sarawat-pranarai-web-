@@ -15,7 +15,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&family=Chakra+Petch:wght@500;600;700;800&family=Michroma&family=Kanit:ital,wght@0,400;0,600;0,700;0,800;0,900&family=Prompt:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
   <!-- Tailwind CSS & Universal Global Theme & Shared Config -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -46,8 +45,15 @@
       </div>
     </div>
 
+    <!-- Manual Card ID Lookup Form (public, no internal access) -->
+    <form id="verify-lookup-form" class="w-full mb-4 flex items-center gap-2" onsubmit="handleVerifyLookup(event)">
+      <label for="verify-code-input" class="sr-only">รหัสประจำตัวสารวัตร</label>
+      <input id="verify-code-input" type="text" placeholder="กรอกรหัสบัตร เช่น M1, T2, ThS1" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 font-mono focus:outline-none focus:border-amber-400">
+      <button type="submit" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shrink-0 transition">ตรวจสอบ</button>
+    </form>
+
     <!-- Loading State -->
-    <div id="loading" class="py-16 space-y-3">
+    <div id="loading" class="py-12 space-y-3">
       <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
       <p class="text-xs text-slate-400">กำลังตรวจสอบรหัสบัตรประจำตัวสารวัตร...</p>
     </div>
@@ -96,13 +102,13 @@
           </p>
         </div>
 
-        <!-- Middle Text: Giant Nickname + Code Line -->
+        <!-- Middle Text: Public Nickname + Duty ID / Role Only (No phone / student number) -->
         <div class="absolute left-[9px] right-[9px] bottom-[78px] text-center z-20 px-1 pointer-events-none">
-          <div id="v-nickname" class="font-['Syncopate','Chakra_Petch',sans-serif] text-[31px] font-bold text-black uppercase leading-[0.9] tracking-[3px] truncate" style="transform: scaleY(1.05);">
-            NAMNUAH
+          <div id="v-nickname" class="font-['Syncopate','Chakra_Petch',sans-serif] text-[28px] font-bold text-black uppercase leading-[0.9] tracking-[3px] truncate" style="transform: scaleY(1.05);">
+            SARAWAT
           </div>
-          <div id="v-codeline" class="font-['Syncopate','Chakra_Petch',sans-serif] text-[12.5px] font-bold text-black uppercase tracking-[1.5px] leading-tight mt-1 truncate">
-            M5-7-TS1-0634125121
+          <div id="v-codeline" class="font-['Syncopate','Chakra_Petch',sans-serif] text-[12px] font-bold text-black uppercase tracking-[1.5px] leading-tight mt-1 truncate">
+            -
           </div>
         </div>
 
@@ -111,10 +117,10 @@
           <!-- Left Column -->
           <div class="flex flex-col items-center justify-end flex-1 text-center pr-1">
             <div id="v-thainick" class="font-['Prompt','Kanit',sans-serif] text-[13.5px] font-bold text-black leading-none">
-              นำเหนือ
+              -
             </div>
             <div id="v-name" class="font-['Prompt','Kanit',sans-serif] text-[10.5px] font-semibold text-black leading-tight mt-0.5 whitespace-nowrap">
-              นายณิชกานต์ คำไชย
+              -
             </div>
             <div class="mt-1 flex items-center justify-center w-[120px] h-[32px]">
               <svg id="v-barcode" class="w-full h-8"></svg>
@@ -129,25 +135,26 @@
 
       </div>
 
-      <!-- Action Buttons -->
-      <div class="w-full max-w-[280px] grid grid-cols-2 gap-2 pt-1">
-        <button onclick="downloadVerifyPNG()" class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition active:scale-95 flex items-center justify-center gap-1.5 shadow">
-          <span>📥</span> บันทึก PNG
-        </button>
-        <button onclick="window.print()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95 flex items-center justify-center gap-1.5 shadow">
-          <span>🖨️</span> สั่งพิมพ์บัตร
-        </button>
+      <!-- Public Verification Summary (Minimized fields only) -->
+      <div class="w-full max-w-[280px] p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-left text-[11px] space-y-1">
+        <div class="flex justify-between gap-2"><span class="text-slate-400">ตำแหน่ง:</span><span id="v-role-label" class="text-slate-100 font-semibold">-</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-400">ผลัดเวร:</span><span id="v-shift-label" class="text-slate-100 font-semibold">-</span></div>
+        <div class="flex justify-between gap-2"><span class="text-slate-400">สถานะ:</span><span id="v-status-label" class="text-emerald-300 font-semibold">-</span></div>
+        <p class="text-[10px] text-slate-500 pt-1 border-t border-slate-800">เพื่อคุ้มครองข้อมูลส่วนบุคคล หน้าสาธารณะจะไม่แสดงหมายเลขโทรศัพท์หรือเลขประจำตัวนักเรียน</p>
       </div>
 
     </div>
 
     <!-- Invalid Card Result -->
-    <div id="result-invalid" class="hidden py-12 space-y-4">
+    <div id="result-invalid" class="hidden py-10 space-y-3">
       <div class="w-16 h-16 rounded-full bg-rose-500/10 border border-rose-500/40 text-rose-400 text-3xl flex items-center justify-center mx-auto">
         ✕
       </div>
       <h2 class="text-base font-bold text-white">ไม่พบข้อมูลหรือบัตรหมดอายุ</h2>
-      <p class="text-xs text-slate-400 max-w-xs">รหัสบัตรประจำตัวนี้ไม่ตรงกับฐานข้อมูลสารวัตรนักเรียนที่กำลังปฏิบัติหน้าที่ในปัจจุบัน</p>
+      <p class="text-xs text-slate-400 max-w-xs mx-auto">รหัสบัตรประจำตัวนี้ไม่ตรงกับฐานข้อมูลสารวัตรนักเรียนที่กำลังปฏิบัติหน้าที่ในปัจจุบัน</p>
+      <p class="text-[11px] text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-3 max-w-xs mx-auto">
+        หากพบข้อสงสัยหรือต้องการยืนยันตัวตนเจ้าหน้าที่ กรุณาติดต่อห้องกิจการนักเรียน โรงเรียนพระนารายณ์ ในเวลาทำการ
+      </p>
     </div>
 
     <div class="mt-6 pt-3 border-t border-slate-800/80 text-[10px] text-slate-500 w-full text-center">
@@ -404,18 +411,26 @@
 
     let currentNick = 'SARAWAT';
 
+    function handleVerifyLookup(event) {
+      event.preventDefault();
+      const code = (document.getElementById('verify-code-input')?.value || '').trim();
+      if (!code) return;
+      window.location.href = `/verify?id=${encodeURIComponent(code)}`;
+    }
+
     async function verifyCard() {
       const urlParams = new URLSearchParams(window.location.search);
-      const memberId = urlParams.get('id');
+      const memberId = (urlParams.get('id') || '').trim();
+      const lookupInput = document.getElementById('verify-code-input');
+      if (lookupInput && memberId) lookupInput.value = memberId;
 
       if (!memberId) {
         document.getElementById('loading').classList.add('hidden');
-        document.getElementById('result-invalid').classList.remove('hidden');
         return;
       }
 
       try {
-        const res = await fetch(`/api/verify/${memberId}`);
+        const res = await fetch(`/api/verify/${encodeURIComponent(memberId)}`);
         const data = await res.json();
 
         document.getElementById('loading').classList.add('hidden');
@@ -424,17 +439,10 @@
           const m = data.member;
           currentNick = m.nickname || 'SARAWAT';
           const englishNick = romanizeThaiNickname(currentNick);
-          const thaiNickname = m.thai_nickname || currentNick;
-          let fullName = m.name || `${m.first_name || ''} ${m.last_name || ''}`.trim() || 'นายณิชกานต์ คำไชย';
-          if (!fullName.startsWith('นาย') && !fullName.startsWith('นางสาว') && !fullName.startsWith('ด.ช.') && !fullName.startsWith('ด.ญ.')) {
-            fullName = `นาย${fullName}`;
-          }
-
-          const rawClass = (m.grade_class || '').replace('ม.', '').trim();
-          const classDisplay = rawClass ? `M${rawClass.replace('/', '-')}` : 'M5-7';
-          const dutyId = m.duty_id || 'TS1';
-          const phoneOrNo = m.phone_number || m.student_no || '0634125121';
-          const codeLine = `${classDisplay}-${dutyId}-${phoneOrNo}`;
+          const thaiNickname = m.nickname || '-';
+          const fullName = m.name || 'สารวัตรนักเรียน';
+          const dutyId = m.duty_id || '-';
+          const codeLine = `${dutyId} • ${m.role_label || 'สารวัตรนักเรียน'}`;
 
           const nameEl = document.getElementById('v-name');
           if (nameEl) nameEl.textContent = fullName;
@@ -444,7 +452,13 @@
           if (thaiNickEl) thaiNickEl.textContent = thaiNickname;
           const codeEl = document.getElementById('v-codeline');
           if (codeEl) codeEl.textContent = codeLine;
-          
+          const roleEl = document.getElementById('v-role-label');
+          if (roleEl) roleEl.textContent = m.role_label || '-';
+          const shiftEl = document.getElementById('v-shift-label');
+          if (shiftEl) shiftEl.textContent = m.shift_label || '-';
+          const statusEl = document.getElementById('v-status-label');
+          if (statusEl) statusEl.textContent = m.status_label || 'ปฏิบัติหน้าที่ปกติ';
+
           if (m.profile_image_url) {
             const photoEl = document.getElementById('v-photo');
             photoEl.onerror = () => {
@@ -456,17 +470,17 @@
             document.getElementById('v-photo-placeholder').classList.add('hidden');
           }
 
-          // Barcode
-          if (window.JsBarcode) {
+          // Barcode uses public duty_id only (no student number or phone)
+          if (window.JsBarcode && dutyId !== '-') {
             try {
-              JsBarcode("#v-barcode", `${dutyId}-${m.student_no || '69055'}`, {
-                format: "CODE128",
+              JsBarcode('#v-barcode', dutyId, {
+                format: 'CODE128',
                 width: 1.2,
                 height: 32,
                 displayValue: false,
                 margin: 0,
-                background: "transparent",
-                lineColor: "#050505"
+                background: 'transparent',
+                lineColor: '#050505'
               });
             } catch (e) {}
           }
@@ -478,25 +492,6 @@
       } catch (err) {
         document.getElementById('loading').classList.add('hidden');
         document.getElementById('result-invalid').classList.remove('hidden');
-      }
-    }
-
-    async function downloadVerifyPNG() {
-      const card = document.getElementById('verifyCardElement');
-      if (!card) return;
-      try {
-        const canvas = await html2canvas(card, {
-          scale: 3,
-          useCORS: true,
-          allowTaint: true,
-          backgroundColor: '#ffffff'
-        });
-        const link = document.createElement('a');
-        link.download = `SARAWAT_CARD_${currentNick}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-      } catch (err) {
-        alert('เกิดข้อผิดพลาดในการโหลดรูปภาพ: ' + err.message);
       }
     }
 

@@ -104,7 +104,7 @@
         <button type="button" onclick="loadBrief('month')" data-brief-preset="month" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">เดือนนี้</button>
         <button type="button" onclick="loadBrief('quarter')" data-brief-preset="quarter" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">ไตรมาสนี้</button>
         <button type="button" onclick="loadBrief('all')" data-brief-preset="all" class="brief-preset-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:border-amber-400/60 transition">ทั้งหมด</button>
-        <button type="button" onclick="window.print()" class="ml-1 px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow flex items-center gap-1.5 transition active:scale-95">
+        <button type="button" onclick="confirmAndPrintBrief()" class="ml-1 px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow flex items-center gap-1.5 transition active:scale-95">
           <span>🖨️</span>
           <span>พิมพ์ / บันทึก PDF</span>
         </button>
@@ -262,10 +262,10 @@
       });
     }
 
-    async function loadBrief(preset = 'month') {
+    async function loadBrief(preset = 'month', startDate = null, endDate = null) {
       const loadingEl = document.getElementById('brief-loading');
       const contentEl = document.getElementById('brief-content');
-      updatePresetButtons(preset);
+      updatePresetButtons(startDate || endDate ? 'custom' : preset);
       if (loadingEl) {
         loadingEl.textContent = '⏳ กำลังรวบรวมข้อมูลรายงานสรุปผู้บริหารจากฐานข้อมูลกลาง...';
         loadingEl.classList.remove('hidden');
@@ -273,7 +273,10 @@
       if (contentEl) contentEl.classList.add('hidden');
 
       try {
-        const res = await fetch(`/api/analytics/executive-brief?preset=${encodeURIComponent(preset)}`);
+        const qs = new URLSearchParams({ preset });
+        if (startDate) qs.set('startDate', startDate);
+        if (endDate) qs.set('endDate', endDate);
+        const res = await fetch(`/api/analytics/executive-brief?${qs.toString()}`);
         const json = await res.json();
         if (!json?.success || !json.data) throw new Error(json?.error || 'ไม่สามารถโหลดข้อมูลรายงานได้');
 
@@ -294,10 +297,13 @@
         }
         setText('brief-doc-id', d.verification?.docId || '-');
 
-        setText('kpi-brief-readiness', `${d.summary.readinessRate}%`);
-        setText('kpi-brief-att-detail', `เข้าเวรตรงเวลา ${d.summary.totalPresent} / สาย ${d.summary.totalLate} / ขาด ${d.summary.totalAbsent}`);
+        const rateDisplay = (d.summary.readinessRate === null || d.summary.readinessRate === undefined)
+          ? 'ยังไม่มีข้อมูล'
+          : `${d.summary.readinessRate}%`;
+        setText('kpi-brief-readiness', rateDisplay);
+        setText('kpi-brief-att-detail', `${d.summary.readinessFraction || 'ยังไม่มีข้อมูลในช่วงนี้'} • (มา+สาย) ÷ บันทึกทั้งหมด ไม่นับลา`);
         setText('kpi-brief-members', `${d.summary.totalMembers} นาย`);
-        setText('kpi-brief-present-detail', `บันทึกเข้าเวรรวม ${d.summary.totalAttendance} ครั้ง`);
+        setText('kpi-brief-present-detail', `บันทึกเข้าเวรรวม ${d.summary.totalAttendance} ครั้ง • ตรงเวลา ${d.summary.totalPresent} / สาย ${d.summary.totalLate} / ลา ${d.summary.totalLeave} / ขาด ${d.summary.totalAbsent}`);
         setText('kpi-brief-cases', `${d.cases.resolved}/${d.cases.total}`);
         setText('kpi-brief-cases-detail', `ค้างดำเนินการ ${d.cases.pending} คดี`);
         setText('kpi-brief-lost', `${d.lostFound.claimed}/${d.lostFound.total}`);
@@ -311,6 +317,9 @@
           totL += s.late;
           totLv += s.leave;
           totA += s.absent;
+          const shiftRateText = (s.readinessRate === null || s.readinessRate === undefined)
+            ? 'ยังไม่มีข้อมูล'
+            : `${s.readinessRate}%`;
           return `
             <tr>
               <td class="font-semibold text-slate-900">${escapeHtml(s.shiftName)} (${escapeHtml(s.shiftCode)})</td>
@@ -320,7 +329,7 @@
               <td class="text-center font-mono text-amber-700">${s.late}</td>
               <td class="text-center font-mono text-sky-700">${s.leave}</td>
               <td class="text-center font-mono text-rose-700">${s.absent}</td>
-              <td class="text-center font-mono font-bold">${s.readinessRate}%</td>
+              <td class="text-center font-mono font-bold">${shiftRateText}</td>
             </tr>
           `;
         }).join('');
@@ -333,7 +342,7 @@
               <td class="text-center font-mono text-amber-700">${totL}</td>
               <td class="text-center font-mono text-sky-700">${totLv}</td>
               <td class="text-center font-mono text-rose-700">${totA}</td>
-              <td class="text-center font-mono">${d.summary.readinessRate}%</td>
+              <td class="text-center font-mono">${rateDisplay}</td>
             </tr>
           `;
         }
@@ -412,9 +421,24 @@
       }
     }
 
+    async function confirmAndPrintBrief() {
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการพิมพ์/ส่งออกรายงานผู้บริหาร',
+            description: 'รายงานนี้มีข้อมูลสถิติและรายชื่อเจ้าหน้าที่รายบุคคล ระบบจะบันทึกประวัติการสั่งพิมพ์',
+            resourceType: 'executive_brief',
+            resourceId: document.getElementById('brief-doc-id')?.textContent || null,
+            action: 'REPORT_PRINT',
+            itemCount: 1
+          })
+        : true;
+      if (ok) window.print();
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-      const initialPreset = new URLSearchParams(window.location.search).get('preset') || 'month';
-      loadBrief(initialPreset);
+      const sp = new URLSearchParams(window.location.search);
+      const initialPreset = sp.get('preset') || 'month';
+      loadBrief(initialPreset, sp.get('startDate'), sp.get('endDate'));
     });
   </script>
 </body>

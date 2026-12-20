@@ -6,6 +6,12 @@ const {
   baseDutyDay,
   canonicalDutyId
 } = require('../lib/shared_core');
+const {
+  sanitizeClaimForList,
+  canRevealSensitivePii,
+  resolvePrivacyRole
+} = require('../lib/p0_metrics_privacy');
+const { logPrivacyAuditEvent } = require('../lib/audit_logger');
 
 function registerLostFoundRoutes(app, {
   supabase,
@@ -554,14 +560,72 @@ app.get('/api/lost-found/claims', async (req, res) => {
       claims = db.claims || [];
     }
 
+    const maskedClaims = claims.map((c) => sanitizeClaimForList(c, req.user));
     res.json({
       success: true,
       source: isDbConnected ? 'supabase_database' : 'local_database_fallback',
-      count: claims.length,
-      data: claims
+      count: maskedClaims.length,
+      data: maskedClaims,
+      meta: {
+        syncedAt: new Date().toISOString(),
+        viewerRole: resolvePrivacyRole(req.user),
+        contactRedacted: true,
+        canRevealContact: canRevealSensitivePii(req.user)
+      }
     });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 6.3.1 เปิดดูช่องทางติดต่อผู้แจ้งของหาย (เฉพาะหัวหน้า/ครู/ผู้ดูแล + บันทึก Audit Log)
+app.post('/api/lost-found/claims/:id/reveal-contact', requireLeaderOrAdmin, async (req, res) => {
+  try {
+    const claimId = String(req.params.id || '').trim();
+    if (!claimId) {
+      return res.status(400).json({ success: false, error: 'กรุณาระบุรหัสคำร้อง' });
+    }
+
+    let claim = null;
+    try {
+      const { data, error } = await supabase
+        .from('lost_claims')
+        .select('*')
+        .or(`id.eq.${claimId},claim_code.eq.${claimId}`)
+        .maybeSingle();
+      if (!error && data) claim = data;
+    } catch (_) {}
+
+    if (!claim) {
+      const db = getLostFoundData();
+      claim = (db.claims || []).find((c) => String(c.id) === claimId || String(c.claim_code) === claimId) || null;
+    }
+
+    if (!claim) {
+      return res.status(404).json({ success: false, error: 'ไม่พบคำร้องที่ระบุ' });
+    }
+
+    const { loggedAt } = await logPrivacyAuditEvent({
+      supabase,
+      user: req.user,
+      action: 'LOST_CLAIM_CONTACT_REVEAL',
+      resourceType: 'lost_claim',
+      resourceId: claim.claim_code || claim.id,
+      reason: req.body?.reason || 'ติดต่อผู้แจ้งเพื่อยืนยันและส่งมอบของคืน',
+      itemCount: 1
+    });
+
+    return res.json({
+      success: true,
+      claim_id: claim.id,
+      claim_code: claim.claim_code,
+      claimant_name: claim.claimant_name,
+      claimant_class: claim.claimant_class,
+      claimant_contact: claim.claimant_contact,
+      auditedAt: loggedAt
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 

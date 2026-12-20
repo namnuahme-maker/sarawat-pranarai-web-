@@ -8,6 +8,21 @@ const {
   getWebDashboardUrl,
   getCurrentQuarterAndYear
 } = require('../lib/shared_core');
+const {
+  KPI_DEFINITIONS,
+  getBangkokDateStr,
+  formatBangkokTime,
+  formatThaiDateShort,
+  buildPeriodMeta,
+  isDateWithinRange,
+  computeDutyAttendanceRate,
+  computeOnTimeRate,
+  computeForceReadiness,
+  resolvePrivacyRole,
+  canRevealSensitivePii,
+  sanitizeCaseForList,
+  sanitizeOrgMemberForOverview
+} = require('../lib/p0_metrics_privacy');
 
 const VERSION_FILE = path.join(path.resolve(__dirname, '..'), 'version.json');
 const DEFAULT_VERSION_META = {
@@ -31,32 +46,8 @@ function readVersionMeta() {
   return { ...DEFAULT_VERSION_META };
 }
 
-function getBangkokDateStr(offsetDays = 0) {
-  const bkkMs = Date.now() + 7 * 3600 * 1000 + offsetDays * 86400 * 1000;
-  return new Date(bkkMs).toISOString().slice(0, 10);
-}
-
 function resolveDateRange(preset = 'month', startDate = null, endDate = null) {
-  const cleanPreset = String(preset || 'month').toLowerCase();
-  if (startDate || endDate) {
-    return {
-      preset: cleanPreset,
-      startDate: startDate || null,
-      endDate: endDate || null,
-      label: `กำหนดเอง (${startDate || 'เริ่มต้น'} ถึง ${endDate || getBangkokDateStr(0)})`
-    };
-  }
-  const todayBkk = getBangkokDateStr(0);
-  if (cleanPreset === 'week' || cleanPreset === '7d') {
-    return { preset: 'week', startDate: getBangkokDateStr(-6), endDate: todayBkk, label: 'รอบ 7 วันล่าสุด (สัปดาห์นี้)' };
-  }
-  if (cleanPreset === 'month' || cleanPreset === '30d' || cleanPreset === '1m') {
-    return { preset: 'month', startDate: getBangkokDateStr(-29), endDate: todayBkk, label: 'รอบ 30 วันล่าสุด (เดือนนี้)' };
-  }
-  if (cleanPreset === 'quarter' || cleanPreset === '90d' || cleanPreset === '3m') {
-    return { preset: 'quarter', startDate: getBangkokDateStr(-89), endDate: todayBkk, label: 'รอบ 90 วันล่าสุด (ไตรมาสนี้)' };
-  }
-  return { preset: 'all', startDate: null, endDate: null, label: 'ข้อมูลสะสมทั้งหมด' };
+  return buildPeriodMeta({ preset, startDate, endDate });
 }
 
 function registerAnalyticsRoutes(app, {
@@ -158,15 +149,15 @@ app.get('/api/stats', async (req, res) => {
         .order('created_at', { ascending: false })
         .limit(100);
 
-      const today = new Date();
-      const todayISO = today.toISOString().slice(0, 10);
+      const todayBkk = getBangkokDateStr(0);
+      const todayParts = todayBkk.split('-');
       const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-      const todayThaiPattern = `${today.getDate()} ${thaiMonths[today.getMonth()]}`;
+      const todayThaiPattern = `${Number(todayParts[2])} ${thaiMonths[Math.max(0, Number(todayParts[1]) - 1)]}`;
 
       (allLeaves || []).forEach(l => {
-        // นับยอดลาวันนี้
+        // นับยอดลาวันนี้ตามเวลาไทย (UTC+7)
         if ((l.leave_date && l.leave_date.includes(todayThaiPattern)) ||
-            (l.created_at && l.created_at.startsWith(todayISO))) {
+            (l.created_at && isDateWithinRange(l.created_at, todayBkk, todayBkk))) {
           todayLeavesCount++;
         }
 
@@ -193,6 +184,14 @@ app.get('/api/stats', async (req, res) => {
       console.warn('[WEB] Cannot query leave_requests:', e.message);
     }
 
+    const syncedAt = new Date().toISOString();
+    const todayDate = getBangkokDateStr(0);
+    const forceReadiness = computeForceReadiness({
+      active: activeMembers || 0,
+      total: totalMembers || 0,
+      todayLeaves: todayLeavesCount
+    });
+
     res.json({
       success: true,
       members: {
@@ -203,24 +202,37 @@ app.get('/api/stats', async (req, res) => {
       cases: {
         total: totalCases || 0,
         pending: pendingCases || 0,
-        investigating: (totalCases || 0) - (pendingCases || 0) - (resolvedCases || 0),
+        investigating: Math.max(0, (totalCases || 0) - (pendingCases || 0) - (resolvedCases || 0)),
         resolved: resolvedCases || 0
       },
       leaves: {
         total: totalLeaves,
         today: todayLeavesCount,
+        todayCount: todayLeavesCount,
         pending: pendingLeaves,
         types: leaveTypes,
         trend: weeklyTrend
       },
-      shifts: shiftCounts
+      forceReadiness,
+      shifts: shiftCounts,
+      meta: {
+        syncedAt,
+        syncedAtBangkok: formatBangkokTime(syncedAt),
+        todayDate,
+        todayDateTh: formatThaiDateShort(todayDate),
+        period: 'snapshot_today_bkk',
+        definitions: KPI_DEFINITIONS
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-async function collectAnalyticsOverview({ startDate = null, endDate = null, reqUser = null } = {}) {
+async function collectAnalyticsOverview({ startDate = null, endDate = null, preset = 'all', reqUser = null } = {}) {
+    const period = buildPeriodMeta({ preset, startDate, endDate });
+    const effStart = period.startDate;
+    const effEnd = period.endDate;
     // 1. Fetch Members (เฉพาะสมาชิกสถานะ ACTIVE ที่ได้รับการอนุมัติแล้วเท่านั้น)
     let members = [];
     try {
@@ -256,19 +268,17 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
     let attendance = [];
     try {
       let q = supabase.from('attendance_records').select('*');
-      if (startDate) q = q.gte('duty_date', startDate);
-      if (endDate) q = q.lte('duty_date', endDate);
+      if (effStart) q = q.gte('duty_date', effStart);
+      if (effEnd) q = q.lte('duty_date', effEnd);
       const { data: aData, error: aErr } = await q;
-      if (!aErr && Array.isArray(aData)) attendance = aData;
+      if (!aErr && Array.isArray(aData)) {
+        attendance = aData.filter(r => isDateWithinRange(r.duty_date, effStart, effEnd));
+      }
     } catch (e) {}
 
     const localDb = getAttendanceData();
     if (attendance.length === 0 && localDb.records && localDb.records.length > 0) {
-      attendance = localDb.records.filter(r => {
-        if (startDate && r.duty_date < startDate) return false;
-        if (endDate && r.duty_date > endDate) return false;
-        return true;
-      });
+      attendance = localDb.records.filter(r => isDateWithinRange(r.duty_date, effStart, effEnd));
     }
 
     // 3. Fetch Leave Requests
@@ -280,65 +290,54 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
         .order('created_at', { ascending: false });
 
       if (!lErr && Array.isArray(allLeaves)) {
-        leaves = allLeaves.filter(l => {
-          const dt = l.created_at ? l.created_at.slice(0, 10) : null;
-          if (startDate && dt && dt < startDate) return false;
-          if (endDate && dt && dt > endDate) return false;
-          return true;
-        });
+        leaves = allLeaves.filter(l => isDateWithinRange(l.created_at, effStart, effEnd));
       }
     } catch (e) {
       console.warn('[ANALYTICS] Leave requests query warning:', e.message);
     }
 
-    // 4. Fetch Cases
+    // 4. Fetch Cases (Bangkok +07:00 boundaries)
     let cases = [];
     try {
       let cq = supabase.from('cases').select('*').order('incident_date_time', { ascending: false });
-      if (startDate) cq = cq.gte('incident_date_time', `${startDate}T00:00:00.000Z`);
-      if (endDate) cq = cq.lte('incident_date_time', `${endDate}T23:59:59.999Z`);
+      if (effStart) cq = cq.gte('incident_date_time', `${effStart}T00:00:00+07:00`);
+      if (effEnd) cq = cq.lte('incident_date_time', `${effEnd}T23:59:59+07:00`);
       const { data: cData, error: cErr } = await cq;
       if (cErr) {
         console.warn('[ANALYTICS] Cases query warning:', cErr.message);
         const { data: fbData } = await supabase.from('cases').select('*').order('created_at', { ascending: false });
-        if (Array.isArray(fbData)) cases = fbData;
+        if (Array.isArray(fbData)) {
+          cases = fbData.filter(c => isDateWithinRange(c.incident_date_time || c.created_at, effStart, effEnd));
+        }
       } else if (Array.isArray(cData)) {
-        cases = cData;
+        cases = cData.filter(c => isDateWithinRange(c.incident_date_time || c.created_at, effStart, effEnd));
       }
     } catch (e) {
       console.warn('[ANALYTICS] Cases error:', e.message);
     }
 
-    // Fallback: ดึงจาก Cases Cache หากยังไม่มีข้อมูลจาก Supabase
+    // Fallback: ดึงจาก Cases Cache หากยังไม่มีข้อมูลจาก Supabase (กรองตามช่วงวันเดียวกันเสมอ)
     if (cases.length === 0) {
       const cachedCases = getCasesCache();
-      cases = cachedCases.filter(c => {
-        const dt = c.incident_date_time || c.created_at;
-        if (startDate && dt && dt < `${startDate}T00:00:00.000Z`) return false;
-        if (endDate && dt && dt > `${endDate}T23:59:59.999Z`) return false;
-        return true;
-      });
+      cases = cachedCases.filter(c => isDateWithinRange(c.incident_date_time || c.created_at, effStart, effEnd));
     }
 
-    // 5. Fetch Lost & Found Items
+    // 5. Fetch Lost & Found Items (Bangkok +07:00 boundaries)
     let lostItems = [];
     try {
       let iq = supabase.from('lost_items').select('*').order('created_at', { ascending: false });
-      if (startDate) iq = iq.gte('created_at', startDate);
-      if (endDate) iq = iq.lte('created_at', endDate + 'T23:59:59.999Z');
+      if (effStart) iq = iq.gte('created_at', `${effStart}T00:00:00+07:00`);
+      if (effEnd) iq = iq.lte('created_at', `${effEnd}T23:59:59+07:00`);
       const { data: iData, error: iErr } = await iq;
-      if (!iErr && Array.isArray(iData)) lostItems = iData;
+      if (!iErr && Array.isArray(iData)) {
+        lostItems = iData.filter(it => isDateWithinRange(it.created_at || it.found_date, effStart, effEnd));
+      }
     } catch (e) {}
 
     if (lostItems.length === 0) {
       try {
         const localLf = getLostFoundData();
-        lostItems = (localLf?.items || []).filter(it => {
-          const dt = (it.created_at || it.found_date || '').slice(0, 10);
-          if (startDate && dt && dt < startDate) return false;
-          if (endDate && dt && dt > endDate) return false;
-          return true;
-        });
+        lostItems = (localLf?.items || []).filter(it => isDateWithinRange(it.created_at || it.found_date, effStart, effEnd));
       } catch (e) {}
     }
 
@@ -394,25 +393,32 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
       }
     });
 
+    const attendanceLeaveCount = attendance.filter(r => r.status === 'LEAVE').length;
+    const leaveRequestsCount = leaves.length;
     let totalAttendance = attendance.length;
     let totalPresent = attendance.filter(r => r.status === 'PRESENT').length;
     let totalLate = attendance.filter(r => r.status === 'LATE').length;
-    let totalLeave = attendance.filter(r => r.status === 'LEAVE').length || leaves.length;
+    let totalLeave = attendanceLeaveCount;
     let totalAbsent = attendance.filter(r => r.status === 'ABSENT').length;
 
-    if (totalAttendance === 0) {
-      Object.values(memberMap).forEach(m => {
-        totalPresent += m.present_count;
-        totalLate += m.late_count;
-        totalLeave += m.leave_count;
-        totalAbsent += m.absent_count;
-      });
-      totalAttendance = totalPresent + totalLate + totalLeave + totalAbsent;
-    }
+    const dutyRate = computeDutyAttendanceRate({
+      present: totalPresent,
+      late: totalLate,
+      leave: totalLeave,
+      absent: totalAbsent
+    });
+    const onTimeRate = computeOnTimeRate({
+      present: totalPresent,
+      late: totalLate,
+      leave: totalLeave,
+      absent: totalAbsent
+    });
 
-    const readinessRate = totalAttendance > 0 
-      ? Math.round(((totalPresent + totalLeave) / totalAttendance) * 100) 
-      : 100;
+    const leaveReconciliationNote = (attendanceLeaveCount !== leaveRequestsCount && (attendanceLeaveCount > 0 || leaveRequestsCount > 0))
+      ? `หมายเหตุ: บันทึกเวรสถานะลา ${attendanceLeaveCount} ครั้ง • คำร้องลาในระบบ ${leaveRequestsCount} ใบ`
+      : null;
+
+    const readinessRate = dutyRate.rate;
 
     const shiftStats = {
       M: { present: 0, late: 0, leave: 0, absent: 0 },
@@ -512,7 +518,7 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
           name: `${m.first_name || ''} ${m.last_name || ''}`.trim(),
           class_room: m.grade_class || m.room || ''
         })),
-        head: head ? {
+        head: head ? sanitizeOrgMemberForOverview({
           id: head.id,
           duty_id: head.duty_id || '-',
           name: `${head.first_name || ''} ${head.last_name || ''}`.trim(),
@@ -521,8 +527,8 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
           phone: head.phone_number || head.phone || '',
           role: 'หัวหน้าผลัดเวร 👑',
           photo_url: head.profile_image_url || head.photo_url || ''
-        } : null,
-        deputy: deputy ? {
+        }, reqUser) : null,
+        deputy: deputy ? sanitizeOrgMemberForOverview({
           id: deputy.id,
           duty_id: deputy.duty_id || '-',
           name: `${deputy.first_name || ''} ${deputy.last_name || ''}`.trim(),
@@ -531,8 +537,8 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
           phone: deputy.phone_number || deputy.phone || '',
           role: 'รองหัวหน้าผลัดเวร 🥈',
           photo_url: deputy.profile_image_url || deputy.photo_url || ''
-        } : null,
-        officers: officers.map(o => ({
+        }, reqUser) : null,
+        officers: officers.map(o => sanitizeOrgMemberForOverview({
           duty_id: o.duty_id || '-',
           name: `${o.first_name || ''} ${o.last_name || ''}`.trim(),
           nickname: o.nickname || '',
@@ -540,10 +546,11 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
           phone: o.phone_number || o.phone || '',
           role: 'สารวัตรประจำจุด',
           photo_url: o.profile_image_url || o.photo_url || ''
-        }))
+        }, reqUser))
       };
     });
 
+    const syncedAt = new Date().toISOString();
     const overviewData = {
       summary: {
         totalAttendance,
@@ -551,7 +558,18 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
         totalLate,
         totalLeave,
         totalAbsent,
+        leaveRequestsCount,
+        attendanceLeaveCount,
+        leaveReconciliationNote,
         readinessRate,
+        hasAttendanceData: dutyRate.hasData,
+        readinessDisplay: dutyRate.display,
+        readinessFraction: dutyRate.fractionLabel,
+        readinessNumerator: dutyRate.numerator,
+        readinessDenominator: dutyRate.denominator,
+        presentRate: onTimeRate.rate,
+        presentDisplay: onTimeRate.display,
+        presentFraction: onTimeRate.fractionLabel,
         totalMembers: members.length
       },
       shiftStats,
@@ -562,23 +580,7 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
         pending: cases.filter(c => c.status !== 'RESOLVED').length,
         investigating: cases.filter(c => c.status === 'INVESTIGATING' || c.status === 'IN_PROGRESS').length,
         resolved: cases.filter(c => c.status === 'RESOLVED').length,
-        recent: cases.slice(0, 10).map(c => ({
-          id: c.case_id || c.id,
-          case_id: c.case_id,
-          title: c.category || c.title || (c.description ? c.description.split('\n')[0] : '') || c.case_id || 'เหตุการณ์ทั่วไป',
-          category: c.category || 'ทั่วไป',
-          description: c.description || '',
-          location: c.location || 'ในโรงเรียน',
-          incident_date: c.incident_date_time ? c.incident_date_time.split('T')[0] : (c.created_at ? c.created_at.split('T')[0] : ''),
-          incident_date_time: c.incident_date_time || c.created_at,
-          status: c.status || 'PENDING',
-          evidence_count: Array.isArray(c.evidence_urls) ? c.evidence_urls.length : (c.evidence_url ? 1 : 0),
-          evidence_urls: Array.isArray(c.evidence_urls) ? c.evidence_urls : (c.evidence_url ? [c.evidence_url] : []),
-          reporter_name: c.reporter_name || '',
-          reporter_grade: c.reporter_grade || '',
-          contact_info: c.contact_info || '',
-          officer_name: c.officer_name || ''
-        }))
+        recent: cases.slice(0, 10).map(c => sanitizeCaseForList(c, reqUser))
       },
       lostFound: {
         total: lostItems.length,
@@ -587,24 +589,33 @@ async function collectAnalyticsOverview({ startDate = null, endDate = null, reqU
         recent: lostItems.slice(0, 10)
       },
       organization,
-      canManageLeadership: canManageShiftLeadership(reqUser)
+      canManageLeadership: canManageShiftLeadership(reqUser),
+      meta: {
+        period,
+        syncedAt,
+        syncedAtBangkok: formatBangkokTime(syncedAt),
+        definitions: KPI_DEFINITIONS,
+        viewerRole: resolvePrivacyRole(reqUser),
+        canRevealPii: canRevealSensitivePii(reqUser)
+      }
     };
 
-    return { members, overviewData };
+    return { members, overviewData, period };
 }
 
 app.get('/api/analytics/overview', async (req, res) => {
   try {
     const { startDate, endDate, preset = 'all' } = req.query;
-    const { overviewData } = await collectAnalyticsOverview({
+    const { overviewData, period } = await collectAnalyticsOverview({
       startDate,
       endDate,
+      preset,
       reqUser: req.user
     });
 
     res.json({
       success: true,
-      query: { startDate: startDate || null, endDate: endDate || null, preset },
+      query: { startDate: period.startDate, endDate: period.endDate, preset: period.preset },
       data: overviewData
     });
   } catch (err) {
@@ -619,6 +630,7 @@ app.get('/api/analytics/executive-brief', requireAuth, async (req, res) => {
     const { members, overviewData } = await collectAnalyticsOverview({
       startDate: resolved.startDate,
       endDate: resolved.endDate,
+      preset: resolved.preset,
       reqUser: req.user
     });
 
@@ -629,7 +641,7 @@ app.get('/api/analytics/executive-brief', requireAuth, async (req, res) => {
       const org = overviewData.organization.find((o) => o.shift_code === shiftCode) || {};
       const st = overviewData.shiftStats[shiftCode] || { present: 0, late: 0, leave: 0, absent: 0 };
       const total = st.present + st.late + st.leave + st.absent;
-      const readinessRate = total > 0 ? Math.round(((st.present + st.leave) / total) * 100) : 100;
+      const shiftDutyRate = computeDutyAttendanceRate(st);
       return {
         shiftCode,
         shiftName: org.shift_name || `เวร ${shiftCode}`,
@@ -641,7 +653,10 @@ app.get('/api/analytics/executive-brief', requireAuth, async (req, res) => {
         leave: st.leave,
         absent: st.absent,
         total,
-        readinessRate
+        readinessRate: shiftDutyRate.rate,
+        hasData: shiftDutyRate.hasData,
+        readinessDisplay: shiftDutyRate.display,
+        readinessFraction: shiftDutyRate.fractionLabel
       };
     });
 
@@ -737,7 +752,8 @@ app.get('/api/analytics/executive-brief', requireAuth, async (req, res) => {
           docId,
           verifyUrl,
           qrSvg
-        }
+        },
+        meta: overviewData.meta
       }
     });
   } catch (err) {

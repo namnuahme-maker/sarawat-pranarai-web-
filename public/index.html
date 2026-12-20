@@ -49,28 +49,36 @@
   <!-- ========================================================== -->
   <main class="w-full max-w-7xl mx-auto px-3 sm:px-4 py-3 sm:py-4 flex-1 space-y-4 overflow-hidden">
 
+    <!-- P0: KPI Time Scope & Live Sync Status Strip -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-tactical-900/80 border border-tactical-border text-[11px] font-mono">
+      <div class="flex items-center gap-2 text-slate-300">
+        <span id="dashboard-conn-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span id="dashboard-conn-status" class="text-amber-300 font-semibold">กำลังเชื่อมต่อข้อมูลสด...</span>
+        <span class="text-slate-600 hidden sm:inline">|</span>
+        <span class="text-slate-400 hidden sm:inline">ตัวเลขภาพรวมอิงเวลาไทย (UTC+7)</span>
+      </div>
+      <div class="text-slate-400" id="dashboard-sync-time">อัปเดตล่าสุด: --:--:-- น.</div>
+    </div>
+
     <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5">
       
-      <!-- Card 1: กำลังพลทั้งหมด (Emerald Tactical Glow) -->
+      <!-- Card 1: กำลังพลในระบบ (อนุมัติแล้ว) -->
       <div class="group relative p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-emerald-950/25 via-tactical-900/90 to-tactical-950 border border-emerald-500/20 hover:border-emerald-500/50 shadow-sm hover:shadow-[0_4px_25px_rgba(16,185,129,0.18)] transition-all duration-300 overflow-hidden">
         <div class="absolute -right-8 -top-8 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none group-hover:bg-emerald-500/20 transition-all duration-300"></div>
         <div class="flex items-center justify-between text-slate-400 text-xs relative z-10">
           <span class="font-medium text-slate-300 tracking-wide flex items-center gap-1.5">
-            <span class="text-emerald-400 text-sm">🛡️</span> กำลังพล
+            <span class="text-emerald-400 text-sm">🛡️</span> กำลังพลที่อนุมัติ
           </span>
-          <span class="relative flex h-2 w-2">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
+          <span class="text-[10px] font-mono text-slate-400">ในระบบ</span>
         </div>
         <div class="mt-2 flex items-baseline gap-1.5 relative z-10">
-          <span id="kpi-total-members" class="counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_2px_12px_rgba(255,255,255,0.25)] tabular-nums">0</span>
+          <span id="kpi-total-members" class="counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight text-white drop-shadow-[0_2px_12px_rgba(255,255,255,0.25)] tabular-nums">--</span>
           <span class="text-xs font-mono font-semibold text-slate-400">นาย</span>
         </div>
         <div class="mt-2 flex items-center relative z-10">
           <span id="kpi-active-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-mono font-medium">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span>พร้อมปฏิบัติ</span>
+            <span>กำลังโหลด...</span>
           </span>
         </div>
       </div>
@@ -83,60 +91,57 @@
             <span class="text-cyan-400 text-sm">⚡</span> เวรวันนี้
           </span>
           <a href="/attendance-scan" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-bold border border-cyan-500/40 transition flex items-center gap-1 shadow-sm active:scale-95" title="เปิดระบบเช็คชื่อ">
-            <span class="animate-pulse">⚡</span> เช็คชื่อ
+            <span>⚡</span> เช็คชื่อ
           </a>
         </div>
         <div class="mt-2 flex items-baseline gap-2 relative z-10">
           <span id="kpi-today-shift-code" class="text-3xl sm:text-4xl font-black font-mono tracking-tight text-cyan-300 drop-shadow-[0_0_15px_rgba(34,211,238,0.45)] tabular-nums">-</span>
           <span id="kpi-today-shift-name" class="text-xs font-semibold text-slate-300 truncate">กำลังโหลด...</span>
         </div>
-        <div class="mt-2 flex items-center relative z-10">
+        <div class="mt-2 flex items-center justify-between gap-1 relative z-10 flex-wrap">
           <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 text-[11px] font-mono truncate max-w-full">
             <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
             <span id="kpi-shift-head" class="truncate">หัวหน้า: รอโหลด</span>
           </div>
+          <span id="kpi-today-date" class="text-[10px] text-slate-400 font-mono"></span>
         </div>
       </div>
 
-      <!-- Card 3: คดี & คลิป Bodycam (Rose Tactical Alert Glow) -->
+      <!-- Card 3: คดีสะสมทั้งหมด (Rose Tactical Alert Glow) -->
       <div onclick="switchTab('incidents')" class="group relative p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-rose-950/20 via-tactical-900/90 to-tactical-950 border border-rose-500/20 hover:border-rose-500/50 shadow-sm hover:shadow-[0_4px_25px_rgba(244,63,94,0.18)] cursor-pointer transition-all duration-300 overflow-hidden" title="คลิกเพื่อเปิดดูรายการบันทึกเหตุการณ์และคดี">
         <div class="absolute -right-8 -top-8 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl pointer-events-none group-hover:bg-rose-500/20 transition-all duration-300"></div>
         <div class="flex items-center justify-between text-slate-400 text-xs relative z-10">
           <span class="font-medium text-slate-300 tracking-wide flex items-center gap-1.5">
-            <span class="text-rose-400 text-sm">🚨</span> คดี & คลิป
+            <span class="text-rose-400 text-sm">🚨</span> คดีสะสมทั้งหมด
           </span>
           <span class="text-slate-500 group-hover:text-rose-400 transition text-[10px] font-mono">สารบบ ↗</span>
         </div>
         <div class="mt-2 flex items-baseline gap-1.5 relative z-10">
-          <span id="kpi-total-cases" class="counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight text-rose-300 drop-shadow-[0_0_15px_rgba(244,63,94,0.4)] tabular-nums">0</span>
+          <span id="kpi-total-cases" class="counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight text-rose-300 drop-shadow-[0_0_15px_rgba(244,63,94,0.4)] tabular-nums">--</span>
           <span class="text-xs font-mono font-semibold text-slate-400">เรื่อง</span>
         </div>
         <div class="mt-2 flex items-center justify-between text-[11px] font-mono relative z-10">
           <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-300">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-            <span id="kpi-cases-pending">รอ 0</span>
+            <span id="kpi-cases-pending">รอตรวจ -- / ปิดแล้ว --</span>
           </div>
         </div>
       </div>
 
-      <!-- Card 4: การลาเวร & ความพร้อม (Violet / Emerald Glow) -->
-      <div onclick="window.location.href='/analytics'" class="group relative p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-violet-950/20 via-tactical-900/90 to-tactical-950 border border-violet-500/20 hover:border-violet-500/50 shadow-sm hover:shadow-[0_4px_25px_rgba(167,139,250,0.18)] cursor-pointer transition-all duration-300 overflow-hidden" title="คลิกเพื่อดูสถิติรวม">
-        <div class="absolute -right-8 -top-8 w-24 h-24 bg-violet-500/10 rounded-full blur-2xl pointer-events-none group-hover:bg-violet-500/20 transition-all duration-300"></div>
+      <!-- Card 4: ความพร้อมกำลังพลวันนี้ -->
+      <div onclick="window.location.href='/analytics'" class="group relative p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-slate-900/90 via-tactical-900/90 to-tactical-950 border border-emerald-500/20 hover:border-emerald-500/50 shadow-sm cursor-pointer transition-all duration-300 overflow-hidden" title="กำลังพลที่อนุมัติแล้วหักผู้ลาวันนี้ • คลิกเพื่อดูสถิติเข้าเวรย้อนหลัง">
         <div class="flex items-center justify-between text-slate-400 text-xs relative z-10">
           <span class="font-medium text-slate-300 tracking-wide flex items-center gap-1.5">
-            <span class="text-emerald-400 text-sm">⚡</span> ความพร้อม
+            <span class="text-emerald-400 text-sm">⚡</span> ความพร้อมวันนี้
           </span>
-          <span class="text-slate-500 group-hover:text-emerald-400 transition text-[10px] font-mono">สถิติ ↗</span>
+          <span class="text-slate-400 group-hover:text-emerald-400 transition text-[10px] font-mono">สถิติ ↗</span>
         </div>
         <div class="mt-2 flex items-baseline gap-1.5 relative z-10">
-          <span id="kpi-readiness-rate" class="counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight text-emerald-400 drop-shadow-[0_0_15px_rgba(52,211,153,0.4)] tabular-nums">100%</span>
-          <span class="text-xs font-mono font-semibold text-slate-400">พร้อม</span>
+          <span id="kpi-readiness-rate" class="counter-value text-2xl sm:text-3xl font-black font-mono tracking-tight text-emerald-400 tabular-nums">--</span>
         </div>
-        <div class="mt-2 flex items-center justify-between text-[11px] font-mono relative z-10">
-          <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            <span id="kpi-today-leaves">ลา 0 นาย</span>
-          </div>
+        <div class="mt-2 space-y-1 text-[10px] font-mono relative z-10">
+          <div id="kpi-readiness-fraction" class="text-slate-300 truncate">กำลังคำนวณ...</div>
+          <div class="text-slate-500 truncate" id="kpi-today-leaves">สูตร: กำลังพลอนุมัติ − ลาวันนี้</div>
         </div>
       </div>
 
@@ -611,7 +616,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
               <span>บันทึกภาพ PNG</span>
             </button>
-            <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 border border-tactical-border transition active:scale-95">
+            <button onclick="confirmPrintCard()" class="px-3 py-2 rounded-xl bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 border border-tactical-border transition active:scale-95">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
               <span>สั่งพิมพ์</span>
             </button>
@@ -1631,7 +1636,7 @@
           loadCardStudioConfig().catch(() => ({}))
         ]);
 
-        // Process Stats (Annotation 2: แสดงกำลังพลที่พร้อมปฏิบัติหน้าที่จริงจาก members.active)
+        // Process Stats (P0: แสดงนิยามชัดเจน ตัวเศษ/ตัวหาร และเวลาซิงก์ตามเวลาไทย)
         if (statsRes && statsRes.success) {
           statsData = statsRes;
           const activeCount = statsRes.members?.active || 0;
@@ -1639,16 +1644,40 @@
           animateCounter('kpi-total-members', activeCount);
           const activeBadge = document.getElementById('kpi-active-badge');
           if (activeBadge) {
-            activeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> <span>${activeCount}/${totalCount} นาย • พร้อม</span>`;
+            activeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> <span>${activeCount} จาก ${totalCount} นายในระบบ</span>`;
           }
           animateCounter('kpi-total-cases', statsRes.cases?.total || 0);
           const casesPendingEl = document.getElementById('kpi-cases-pending');
           if (casesPendingEl) {
-            casesPendingEl.textContent = `รอ ${statsRes.cases?.pending || 0}`;
+            casesPendingEl.textContent = `รอตรวจ ${statsRes.cases?.pending || 0} / ปิดแล้ว ${statsRes.cases?.resolved || 0}`;
           }
+          const todayLeaves = statsRes.leaves?.today ?? statsRes.leaves?.todayCount ?? 0;
+          const fr = statsRes.forceReadiness || null;
+          const readinessEl = document.getElementById('kpi-readiness-rate');
+          const readinessFracEl = document.getElementById('kpi-readiness-fraction');
           const todayLeavesEl = document.getElementById('kpi-today-leaves');
+          if (readinessEl) {
+            if (fr && fr.hasData && fr.rate !== null && fr.rate !== undefined) {
+              readinessEl.textContent = `${fr.rate}%`;
+              readinessEl.className = `counter-value text-3xl sm:text-4xl font-black font-mono tracking-tight tabular-nums ${fr.rate >= 80 ? 'text-emerald-400' : (fr.rate >= 50 ? 'text-amber-300' : 'text-rose-400')}`;
+            } else {
+              readinessEl.textContent = 'ยังไม่มีข้อมูล';
+              readinessEl.className = 'text-base sm:text-lg font-bold font-mono text-slate-400';
+            }
+          }
+          if (readinessFracEl) {
+            readinessFracEl.textContent = fr ? fr.fractionLabel : `ลาวันนี้ ${todayLeaves} นาย`;
+          }
           if (todayLeavesEl) {
-            todayLeavesEl.textContent = `ลา ${statsRes.leaves?.todayCount || 0} นาย`;
+            todayLeavesEl.textContent = `สูตร: กำลังพลอนุมัติ − ลาวันนี้ (${todayLeaves})`;
+          }
+          const todayDateEl = document.getElementById('kpi-today-date');
+          if (todayDateEl && statsRes.meta?.todayDateTh) {
+            todayDateEl.textContent = statsRes.meta.todayDateTh;
+          }
+          const syncEl = document.getElementById('dashboard-sync-time');
+          if (syncEl) {
+            syncEl.textContent = `อัปเดตล่าสุด: ${statsRes.meta?.syncedAtBangkok || new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' })} น. (เวลาไทย)`;
           }
         }
 
@@ -2230,17 +2259,25 @@
         const evidenceCount = evidenceUrls.length;
 
         const safeCaseAttr = String(c.case_id || c.id || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        const safeLoc = String(c.location_summary || c.location || '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeDesc = String(c.description_preview || c.description || 'ไม่มีรายละเอียด').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeReporter = String(c.reporter_name_masked || c.reporter_name || 'ไม่ระบุชื่อ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeContactMasked = String(c.contact_masked || '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         return `
           <div data-case-id="${safeCaseAttr}" class="p-3.5 rounded-xl bg-tactical-900 border ${isPending ? 'border-amber-500/40' : 'border-tactical-border'} space-y-2.5 transition">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-tactical-800 text-amber-400 border border-tactical-border">${c.case_id || 'CASE'}</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isPending ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} font-semibold">
-                ${isPending ? '⏳ รอดำเนินการ' : '✅ ระงับเหตุแล้ว'}
-              </span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700" title="ซ่อนข้อมูลติดต่อส่วนบุคคลในหน้ารายการรวม">🔒 ปกปิดข้อมูลติดต่อ</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isPending ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} font-semibold">
+                  ${isPending ? 'รอดำเนินการ' : 'ระงับเหตุแล้ว'}
+                </span>
+              </div>
             </div>
             <div>
               <div class="font-bold text-xs text-slate-200">${c.category || 'เหตุการณ์ทั่วไป'}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${c.description || 'ไม่มีรายละเอียด'}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-2">${safeDesc}</div>
+              <div class="text-[10px] text-slate-500 mt-1 font-mono">ผู้แจ้ง: ${safeReporter} • ติดต่อ: ${safeContactMasked}</div>
             </div>
 
             <!-- 🖼️ Mini Evidence Preview Strip -->
@@ -2256,21 +2293,30 @@
             ` : ''}
 
             <!-- 📹 Bodycam & Evidence Toolbar -->
-            <div class="pt-2 border-t border-tactical-border/60 flex items-center justify-between gap-2">
-              ${evidenceCount > 0 ? `
-                <button onclick="openEvidenceModal('${c.case_id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[11px] font-semibold flex items-center gap-1.5 transition active:scale-95 shadow-sm">
-                  <span>📹</span> ดูคลิป/หลักฐาน (${evidenceCount})
-                </button>
-              ` : `
-                <span class="text-[10px] text-slate-500 font-mono">ยังไม่มีคลิป Bodycam แนบ</span>
-              `}
+            <div class="pt-2 border-t border-tactical-border/60 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${evidenceCount > 0 ? `
+                  <button onclick="openEvidenceModal('${c.case_id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[11px] font-semibold flex items-center gap-1.5 transition active:scale-95 shadow-sm">
+                    <span>📹</span> ดูหลักฐาน (${evidenceCount})
+                  </button>
+                ` : `
+                  <span class="text-[10px] text-slate-500 font-mono">ยังไม่มีหลักฐานแนบ</span>
+                `}
+                ${c.can_reveal_detail ? `
+                  <button type="button" onclick="openAuthorizedCaseDetail('${safeCaseAttr}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-semibold transition">
+                    เปิดรายละเอียดเต็ม
+                  </button>
+                ` : `
+                  <span class="text-[10px] text-slate-500 font-mono">สงวนสิทธิ์ผู้รับผิดชอบ</span>
+                `}
+              </div>
               <a href="/bodycam-upload?caseId=${c.case_id}" class="text-[10px] text-slate-400 hover:text-amber-300 flex items-center gap-1 transition font-mono hover:underline">
                 + แนบคลิปเพิ่ม
               </a>
             </div>
 
             <div class="pt-1.5 border-t border-tactical-border/40 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-              <span>📍 ${c.location || '-'}</span>
+              <span>📍 ${safeLoc}</span>
               <span>${c.incident_date_time ? new Date(c.incident_date_time).toLocaleDateString('th-TH') : '-'}</span>
             </div>
           </div>
@@ -3806,9 +3852,98 @@
       modal.classList.add('hidden');
     }
 
+    async function openAuthorizedCaseDetail(caseId) {
+      if (!caseId) return;
+      const confirmed = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการเปิดดูรายละเอียดคดีฉบับเต็ม',
+            description: 'ข้อมูลนี้มีชื่อผู้แจ้งและช่องทางติดต่อส่วนบุคคล ระบบจะบันทึกชื่อผู้เข้าถึงและเวลาไว้ในประวัติตรวจสอบ',
+            resourceType: 'case',
+            resourceId: caseId,
+            action: 'CASE_DETAIL_REVEAL',
+            itemCount: 1,
+            skipAuditPost: true
+          })
+        : false;
+      if (!confirmed) return;
+
+      try {
+        const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/detail`);
+        const json = await res.json();
+        if (!res.ok || !json.success || !json.data) {
+          alert(json?.error || 'ไม่สามารถเปิดรายละเอียดคดีได้');
+          return;
+        }
+        const d = json.data;
+        let dlg = document.getElementById('authorized-case-detail-dialog');
+        if (!dlg) {
+          dlg = document.createElement('dialog');
+          dlg.id = 'authorized-case-detail-dialog';
+          dlg.setAttribute('aria-labelledby', 'authorized-case-detail-title');
+          dlg.className = 'sarawat-privacy-dialog bg-slate-950 border border-slate-700 rounded-2xl max-w-lg w-[calc(100vw-2rem)] p-5 shadow-2xl text-slate-100';
+          document.body.appendChild(dlg);
+        }
+        const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        dlg.innerHTML = `
+          <div class="space-y-3 text-xs">
+            <div class="flex items-start justify-between border-b border-slate-800 pb-2.5">
+              <div>
+                <h1 id="authorized-case-detail-title" class="text-sm font-bold text-white">รายละเอียดคดี ${esc(d.case_id)}</h1>
+                <p class="text-[11px] text-amber-300 font-mono">บันทึกการเข้าถึงแล้ว (${esc(new Date(json.auditedAt || Date.now()).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' }))} น.)</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-900 border border-slate-800 rounded-xl p-3">
+              <div><span class="text-slate-400">ผู้รายงาน:</span><div class="text-white font-semibold mt-0.5">${esc(d.reporter_name)}</div></div>
+              <div><span class="text-slate-400">อีเมล/ติดต่อ:</span><div class="text-white font-mono mt-0.5">${esc(d.contact_info || d.reporter_email || '-')}</div></div>
+              <div><span class="text-slate-400">สถานที่:</span><div class="text-white mt-0.5">${esc(d.location)}</div></div>
+              <div><span class="text-slate-400">สถานะ:</span><div class="text-white font-mono mt-0.5">${esc(d.status)}</div></div>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+              <span class="text-slate-400">รายละเอียดฉบับเต็ม:</span>
+              <p class="text-slate-100 whitespace-pre-wrap mt-1 leading-relaxed">${esc(d.description)}</p>
+            </div>
+            <form method="dialog" class="flex justify-end pt-2 border-t border-slate-800">
+              <button type="submit" value="close" autofocus class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-semibold">ปิดหน้าต่าง</button>
+            </form>
+          </div>
+        `;
+        dlg.returnValue = '';
+        dlg.addEventListener('close', () => { dlg.returnValue = ''; }, { once: true });
+        dlg.showModal();
+      } catch (e) {
+        alert('เกิดข้อผิดพลาดในการโหลดรายละเอียดคดี: ' + e.message);
+      }
+    }
+
+    async function confirmPrintCard() {
+      if (!activeCardMember) return;
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการสั่งพิมพ์บัตรประจำตัว',
+            description: 'บัตรประจำตัวมีข้อมูลส่วนบุคคลของนักเรียน ระบบจะบันทึกประวัติการสั่งพิมพ์',
+            resourceType: 'card',
+            resourceId: activeCardMember.duty_id || activeCardMember.id,
+            action: 'CARD_PRINT',
+            itemCount: 1
+          })
+        : true;
+      if (ok) window.print();
+    }
+
     // Download Card as PNG (Full-Resolution HD 430x680 export)
     async function downloadCardPNG() {
       if (!activeCardMember) return;
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการส่งออกไฟล์ภาพบัตรประจำตัว',
+            description: 'ไฟล์ภาพบัตรมีข้อมูลส่วนบุคคลของนักเรียน ระบบจะบันทึกประวัติการส่งออก',
+            resourceType: 'card',
+            resourceId: activeCardMember.duty_id || activeCardMember.id,
+            action: 'CARD_EXPORT',
+            itemCount: 1
+          })
+        : true;
+      if (!ok) return;
 
       try {
         const exportContainer = document.createElement('div');
@@ -3844,10 +3979,22 @@
 
     // 10. Real-time Server-Sent Events Listener (/api/events)
     let realtimeEventSource = null;
+    function setDashboardConnState(text, colorClass, dotClass) {
+      const st = document.getElementById('dashboard-conn-status');
+      const dot = document.getElementById('dashboard-conn-dot');
+      if (st) { st.textContent = text; st.className = colorClass; }
+      if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass}`;
+    }
     function initRealtime() {
       try {
         if (realtimeEventSource || typeof EventSource === 'undefined') return;
         realtimeEventSource = new EventSource('/api/events');
+        realtimeEventSource.onopen = () => {
+          setDashboardConnState('เชื่อมต่อสด (SSE)', 'text-emerald-300 font-semibold', 'bg-emerald-400');
+        };
+        realtimeEventSource.onerror = () => {
+          setDashboardConnState('กำลังเชื่อมต่อใหม่...', 'text-amber-300 font-semibold', 'bg-amber-400 animate-pulse');
+        };
         const refreshDashboard = () => fetchData(false);
         ['members', 'cases', 'leaves', 'attendance', 'lost-found', 'academic-period'].forEach(ev => {
           realtimeEventSource.addEventListener(ev, refreshDashboard);

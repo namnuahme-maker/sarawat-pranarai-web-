@@ -1,5 +1,12 @@
 const fs = require('fs');
 const path = require('path');
+const {
+  sanitizeCaseForList,
+  sanitizePublicVerifyMember,
+  canRevealSensitivePii,
+  resolvePrivacyRole
+} = require('../lib/p0_metrics_privacy');
+const { logPrivacyAuditEvent } = require('../lib/audit_logger');
 
 function registerCaseRoutes(app, { supabase, auth, broadcastWebEvent, uploadToGoogleDrive, webRoot }) {
   const {
@@ -43,16 +50,98 @@ app.get('/api/cases', async (req, res) => {
 
     if (Array.isArray(cases) && cases.length > 0) {
       saveCasesCache(cases);
-      return res.json({ success: true, count: cases.length, data: cases });
+      const maskedCases = cases.map((c) => sanitizeCaseForList(c, req.user));
+      return res.json({
+        success: true,
+        count: maskedCases.length,
+        data: maskedCases,
+        meta: {
+          syncedAt: new Date().toISOString(),
+          viewerRole: resolvePrivacyRole(req.user),
+          piiRedacted: true,
+          canRevealDetail: canRevealSensitivePii(req.user)
+        }
+      });
     }
 
     const cached = getCasesCache();
     const result = (status && status !== 'ALL') ? cached.filter(c => c.status === status) : cached;
-    res.json({ success: true, count: result.length, data: result });
+    const maskedCached = result.map((c) => sanitizeCaseForList(c, req.user));
+    res.json({
+      success: true,
+      count: maskedCached.length,
+      data: maskedCached,
+      meta: {
+        syncedAt: new Date().toISOString(),
+        viewerRole: resolvePrivacyRole(req.user),
+        piiRedacted: true,
+        canRevealDetail: canRevealSensitivePii(req.user)
+      }
+    });
   } catch (err) {
     const cached = getCasesCache();
     const result = (req.query.status && req.query.status !== 'ALL') ? cached.filter(c => c.status === req.query.status) : cached;
-    res.json({ success: true, count: result.length, data: result });
+    const maskedCached = result.map((c) => sanitizeCaseForList(c, req.user));
+    res.json({
+      success: true,
+      count: maskedCached.length,
+      data: maskedCached,
+      meta: {
+        syncedAt: new Date().toISOString(),
+        viewerRole: resolvePrivacyRole(req.user),
+        piiRedacted: true,
+        canRevealDetail: canRevealSensitivePii(req.user)
+      }
+    });
+  }
+});
+
+// -------------------------------------------------------------
+// 4.0.1 API: เปิดดูรายละเอียดคดีฉบับเต็ม (เฉพาะหัวหน้า/ครู/ผู้ดูแล + บันทึก Audit Log)
+// -------------------------------------------------------------
+app.get('/api/cases/:id/detail', requireLeaderOrAdmin, async (req, res) => {
+  try {
+    const caseId = String(req.params.id || '').trim();
+    if (!caseId) {
+      return res.status(400).json({ success: false, error: 'กรุณาระบุรหัสคดี' });
+    }
+
+    let fullCase = null;
+    try {
+      const { data, error } = await supabase
+        .from('cases')
+        .select('*')
+        .eq('case_id', caseId)
+        .maybeSingle();
+      if (!error && data) fullCase = data;
+    } catch (_) {}
+
+    if (!fullCase) {
+      const cached = getCasesCache();
+      fullCase = cached.find((c) => String(c.case_id) === caseId || String(c.id) === caseId) || null;
+    }
+
+    if (!fullCase) {
+      return res.status(404).json({ success: false, error: 'ไม่พบข้อมูลคดีที่ระบุ' });
+    }
+
+    const { loggedAt } = await logPrivacyAuditEvent({
+      supabase,
+      user: req.user,
+      action: 'CASE_DETAIL_REVEAL',
+      resourceType: 'case',
+      resourceId: fullCase.case_id || caseId,
+      reason: req.query.reason || 'ตรวจรายละเอียดคดีตามหน้าที่',
+      itemCount: 1
+    });
+
+    return res.json({
+      success: true,
+      data: fullCase,
+      auditedAt: loggedAt
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -267,11 +356,13 @@ app.post('/api/cases/:id/evidence', requireVerifiedOfficer, async (req, res) => 
 // 6. API: ยืนยันบัตรประจำตัวสาธารณะผ่าน QR Code (/verify?id=UUID)
 // -------------------------------------------------------------
 app.get('/api/verify/:id', async (req, res) => {
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const memberId = req.params.id;
     let query = supabase
       .from('members')
-      .select('id, first_name, last_name, nickname, grade_class, student_no, duty_day, duty_id, role, shift_role, status, profile_image_url, approved_at');
+      .select('id, first_name, last_name, nickname, duty_day, duty_id, role, shift_role, status, profile_image_url, approved_at');
 
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(memberId)) {
       query = query.eq('id', memberId);
@@ -289,18 +380,8 @@ app.get('/api/verify/:id', async (req, res) => {
     res.json({
       valid: isValid,
       status: member.status,
-      member: {
-        name: `${member.first_name} ${member.last_name}`,
-        nickname: member.nickname,
-        duty_id: member.duty_id || '-',
-        duty_day: member.duty_day,
-        grade_class: member.grade_class,
-        student_no: member.student_no,
-        role: member.role,
-        shift_role: member.shift_role,
-        profile_image_url: member.profile_image_url,
-        school: 'โรงเรียนพระนารายณ์'
-      }
+      verifiedAt: new Date().toISOString(),
+      member: sanitizePublicVerifyMember(member)
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

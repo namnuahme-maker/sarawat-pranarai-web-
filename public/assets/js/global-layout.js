@@ -91,7 +91,7 @@
                 <p class="text-[10px] sm:text-[11px] text-slate-400 hidden md:block truncate">ระบบตรวจสอบบัตรสารวัตรนักเรียน • โรงเรียนพระนารายณ์</p>
               </div>
             </a>
-            <a href="/" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 hover:text-white transition">หน้าหลักสารวัตร</a>
+            <a href="/login" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 hover:text-white transition">เข้าสู่ระบบเจ้าหน้าที่</a>
           </div>
         </header>
       `;
@@ -619,6 +619,86 @@
           if (typeof onConfirm === 'function') onConfirm();
         };
       }
+    },
+
+    confirmSensitiveAction: function ({
+      title = 'ยืนยันการเข้าถึงข้อมูลส่วนบุคคล',
+      description = 'การดำเนินการนี้เกี่ยวข้องกับข้อมูลส่วนบุคคล ระบบจะบันทึกชื่อผู้ใช้งาน บทบาท และเวลาที่เข้าถึงไว้ในประวัติตรวจสอบ',
+      resourceType = 'pii',
+      resourceId = null,
+      action = 'PII_ACCESS',
+      itemCount = 1,
+      reason = '',
+      skipAuditPost = false,
+      confirmText = 'ยืนยันและบันทึกประวัติ',
+      cancelText = 'ยกเลิก'
+    } = {}) {
+      return new Promise((resolve) => {
+        let dialog = document.getElementById('sarawat-privacy-confirm-dialog');
+        if (!dialog) {
+          dialog = document.createElement('dialog');
+          dialog.id = 'sarawat-privacy-confirm-dialog';
+          dialog.setAttribute('aria-labelledby', 'sarawat-privacy-dialog-title');
+          dialog.className = 'sarawat-privacy-dialog bg-slate-950 border border-amber-500/40 rounded-2xl max-w-md w-[calc(100vw-2rem)] p-5 sm:p-6 shadow-2xl text-slate-100';
+          document.body.appendChild(dialog);
+        }
+
+        const esc = (val) => String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+
+        dialog.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex items-start gap-3">
+              <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0 text-base">🔒</span>
+              <div class="min-w-0">
+                <h1 id="sarawat-privacy-dialog-title" class="text-sm sm:text-base font-bold text-white leading-snug">${esc(title)}</h1>
+                <p class="text-[11px] text-amber-300/90 mt-0.5 font-mono">ระบบคุ้มครองข้อมูลส่วนบุคคล (Audit Log)</p>
+              </div>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              ${esc(description)}
+            </p>
+            <div class="text-[11px] text-slate-400 font-mono flex flex-wrap gap-x-3 gap-y-1">
+              <span>รายการ: ${esc(resourceType)}${resourceId ? ` #${esc(resourceId)}` : ''}</span>
+              <span>จำนวน: ${esc(itemCount)} รายการ</span>
+            </div>
+            <form method="dialog" class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button type="submit" value="cancel" autofocus class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition">${esc(cancelText)}</button>
+              <button type="submit" value="confirm" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shadow">${esc(confirmText)}</button>
+            </form>
+          </div>
+        `;
+
+        const handleClose = () => {
+          const ok = dialog.returnValue === 'confirm';
+          dialog.returnValue = '';
+          dialog.removeEventListener('close', handleClose);
+          if (ok && !skipAuditPost) {
+            fetch('/api/audit/privacy-event', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action, resourceType, resourceId, itemCount, reason })
+            }).catch(() => {});
+          }
+          resolve(ok);
+        };
+
+        dialog.returnValue = '';
+        dialog.addEventListener('close', handleClose);
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        } else {
+          dialog.setAttribute('open', '');
+          const ok = window.confirm(`${title}\n\n${description}`);
+          dialog.returnValue = ok ? 'confirm' : 'cancel';
+          dialog.removeAttribute('open');
+          handleClose();
+        }
+      });
     },
 
     openFeatureGuideModal: function () {

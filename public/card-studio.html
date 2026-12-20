@@ -375,7 +375,7 @@
           <span>🖨️</span> ตัวอย่างการจัดหน้าพิมพ์ A4 (8 ใบ/แผ่น)
         </h3>
         <div class="flex items-center gap-2">
-          <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow">
+          <button onclick="confirmPrintA4Cards()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow">
             <span>🖨️</span> สั่งพิมพ์ (Print / PDF)
           </button>
           <button onclick="closeA4PrintModal()" class="w-8 h-8 rounded-lg bg-tactical-800 text-slate-300 hover:text-white flex items-center justify-center text-sm">✕</button>
@@ -1549,8 +1549,33 @@
       showToast(`เปลี่ยนกรอบรูปถ่ายเป็น: ${shape.toUpperCase()}`, '🖼️');
     }
 
-    function exportCurrentCardPNG() {
+    async function confirmPrintA4Cards() {
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการสั่งพิมพ์บัตรประจำตัว (A4)',
+            description: 'ชุดบัตรประจำตัวมีข้อมูลส่วนบุคคลของนักเรียน ระบบจะบันทึกประวัติการสั่งพิมพ์',
+            resourceType: 'card_batch',
+            action: 'CARD_PRINT',
+            itemCount: Math.min(8, (allMembers || []).length || 1)
+          })
+        : true;
+      if (ok) window.print();
+    }
+
+    async function exportCurrentCardPNG() {
       if (!studioCanvas) return;
+      const member = activeStudioMember || SAMPLE_MEMBER;
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: 'ยืนยันการดาวน์โหลดภาพบัตรประจำตัว',
+            description: 'ไฟล์ภาพบัตรมีข้อมูลส่วนบุคคลของนักเรียน ระบบจะบันทึกประวัติการส่งออก',
+            resourceType: 'card',
+            resourceId: member.duty_id || member.id || null,
+            action: 'CARD_EXPORT',
+            itemCount: 1
+          })
+        : true;
+      if (!ok) return;
       studioCanvas.discardActiveObject();
       studioCanvas.renderAll();
 
@@ -1559,7 +1584,6 @@
         multiplier: 2
       });
 
-      const member = activeStudioMember || SAMPLE_MEMBER;
       const fileName = `SARAWAT_CARD_${member.duty_id || 'ID'}_${member.nickname || 'OFFICER'}.png`;
 
       const link = document.createElement('a');
@@ -1574,6 +1598,17 @@
         showToast('ไม่พบข้อมูลสารวัตรสำหรับ Export', '⚠️');
         return;
       }
+
+      const ok = window.SarawatUI?.confirmSensitiveAction
+        ? await window.SarawatUI.confirmSensitiveAction({
+            title: `ยืนยันการส่งออกบัตรประจำตัวทั้งชุด (${allMembers.length} คน)`,
+            description: `ไฟล์ ZIP นี้ประกอบด้วยข้อมูลส่วนบุคคลและรูปถ่ายของนักเรียนจำนวน ${allMembers.length} คน ระบบจะบันทึกประวัติการส่งออก`,
+            resourceType: 'card_batch',
+            action: 'CARD_BATCH_EXPORT',
+            itemCount: allMembers.length
+          })
+        : true;
+      if (!ok) return;
 
       const btn = document.getElementById('btn-batch-export');
       btn.textContent = '⏳ กำลังสร้าง...';
