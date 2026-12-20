@@ -7,10 +7,10 @@
 
   const DEFAULT_META = {
     osName: 'SARAWAT PRANARAI OS',
-    version: 'v2.7.0',
-    updatedAt: '2026-12-01T21:45:00+07:00',
+    version: 'v2.8.0',
+    updatedAt: '2026-12-21T00:55:00+07:00',
     updateStartDate: '2026-11-06',
-    updateEndDate: '2026-12-01'
+    updateEndDate: '2026-12-21'
   };
 
   function parseDateInput(value) {

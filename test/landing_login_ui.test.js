@@ -68,7 +68,7 @@ test('landing.html and login.html share unified head metadata, landmarks, zero F
     assert.ok(html.includes('/assets/css/portal-theme.css'), `${name} must load /assets/css/portal-theme.css`);
     assert.ok(html.includes('/assets/js/portal-theme.js'), `${name} must load /assets/js/portal-theme.js`);
     assert.ok(html.includes('/assets/js/version-badge.js'), `${name} must load /assets/js/version-badge.js`);
-    assert.ok(html.includes('v2.7.0'), `${name} must show v2.7.0`);
+    assert.ok(html.includes('v2.8.0'), `${name} must show v2.8.0`);
     assert.ok(html.includes('<main'), `${name} must use <main> landmark`);
     assert.ok(html.includes('<header'), `${name} must use <header> landmark`);
     assert.ok(html.includes('<footer'), `${name} must use <footer> landmark`);

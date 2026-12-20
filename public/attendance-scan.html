@@ -79,37 +79,33 @@
   <!-- ========================================================== -->
   <!-- 📥 MAIN DUAL WORKSPACE CONTAINER                           -->
   <!-- ========================================================== -->
-  <main class="max-w-6xl mx-auto w-full px-3.5 py-4 flex-1">
+  <main class="max-w-6xl mx-auto w-full px-3.5 py-4 pb-24 flex-1">
 
-    <!-- HIDDEN NATIVE CAMERA FILE INPUTS -->
-    <input type="file" id="native-camera-input" accept="image/*" capture="environment" onchange="onPhotoSelected(event)" class="hidden">
-    <input type="file" id="album-file-input" accept="image/*" onchange="onPhotoSelected(event)" class="hidden">
+    <!-- HIDDEN NATIVE CAMERA FILE INPUTS (sr-only so mobile OS camera triggers reliably) -->
+    <input type="file" id="native-camera-input" accept="image/*" capture="environment" onchange="onPhotoSelected(event)" class="sr-only">
+    <input type="file" id="album-file-input" accept="image/*" onchange="onPhotoSelected(event)" class="sr-only">
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
       <!-- ====================================================== -->
       <!-- 👈 LEFT COLUMN: ระบบกดเอง (Interactive Manual Check-in)  -->
       <!-- ====================================================== -->
-      <section class="lg:col-span-6 bg-slate-900/95 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+      <section class="lg:col-span-6 bg-[#0B1222]/95 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
         
-        <!-- Headers matching mockup: [จำนวนคนในเวร] and สถานะ (Yellow Badges) -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-          <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-400/20">
-            <span>📋</span>
-            <span id="manual-roster-count-header">[จำนวนคนในเวร]</span>
+        <!-- Clean Roster Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-800">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-200 font-bold text-xs">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="manual-roster-count-header">รายชื่อเวรนี้ • 0 นาย</span>
           </div>
 
           <div class="flex items-center gap-1.5">
-            <!-- Tactical Quick Controls (เพื่อความสะดวกสบายและรวดเร็ว) -->
-            <button type="button" onclick="markAllPresent()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold border border-emerald-500/30 transition flex items-center gap-1 active:scale-95 shadow-sm" title="ทำเครื่องหมาย 'มา' ให้ทุกคนในผลัดนี้ (เว้นคนที่แจ้งลาไว้)">
-              <span>⚡</span> <span>มาทุกคน</span>
+            <button type="button" onclick="markAllPresent()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px] font-bold border border-emerald-500/35 transition flex items-center gap-1 active:scale-95" title="ทำเครื่องหมาย 'มา' ให้ทุกคนในผลัดนี้ (เว้นคนที่แจ้งลาไว้)">
+              <span>✓</span> <span>มาทุกคน</span>
             </button>
-            <button type="button" onclick="resetAllStatus()" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700 transition flex items-center gap-1 active:scale-95" title="รีเซ็ตสถานะทุกคน">
-              <span>🔄</span> <span>รีเซ็ต</span>
+            <button type="button" onclick="resetAllStatus()" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700 transition flex items-center gap-1 active:scale-95" title="รีเซ็ตสถานะทุกคน">
+              <span>↺</span> <span>รีเซ็ต</span>
             </button>
-            <div class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-400/20">
-              <span>สถานะ</span>
-            </div>
           </div>
         </div>
 
@@ -145,8 +141,8 @@
         </div>
 
         <!-- Big Green Confirmation Button -->
-        <button id="btn-manual-confirm" onclick="submitAttendanceConfirmation()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-lg sm:text-xl shadow-xl shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
-          <span>ยืนยัน</span>
+        <button id="btn-manual-confirm" onclick="submitAttendanceConfirmation()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-extrabold text-base sm:text-lg shadow-lg shadow-emerald-500/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span>ยืนยันบันทึกการเช็คชื่อ</span>
         </button>
 
       </section>
@@ -156,9 +152,9 @@
       <!-- ====================================================== -->
       <div class="lg:col-span-6 space-y-4">
 
-        <!-- 🗓️ STEP 1: HYBRID INGESTION CONTROL (ก่อนถ่ายภาพ) -->
-        <div id="step-select-card" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
-      
+        <!-- 🗓️ STEP 1 & 2: CLEAR GUIDED CHECK-IN SETUP -->
+        <div id="step-select-card" class="bg-[#0B1222]/95 border border-slate-800/90 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+
       <!-- ตัวเลือกไตรมาสและวันที่ (ซ่อนไว้สำหรับการประมวลผลเบื้องหลัง) -->
       <div class="hidden">
         <select id="scan-select-quarter" onchange="onScanQuarterChange(this.value)">
@@ -175,11 +171,14 @@
         <div id="badge-today-tag"></div>
       </div>
 
-      <!-- ปุ่มเลือกวันทั้ง 6 ผลัดเวร (Day Selection Chips) -->
-      <div class="space-y-1.5">
-        <div class="text-[11px] text-slate-300 font-medium flex items-center justify-between">
-          <span>เลือกรอบเวรประจำวัน:</span>
-          <span id="selected-shift-badge-text" class="text-amber-400 font-bold">เวรวันพุธ</span>
+      <!-- ขั้นที่ 1: เลือกรอบเวรและวันที่ -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-bold text-white">
+            <span class="w-5 h-5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black flex items-center justify-center">1</span>
+            <span>ขั้นที่ 1 • เลือกรอบเวรและวันที่</span>
+          </div>
+          <span id="selected-shift-badge-text" class="text-[11px] text-amber-300 font-bold">เวรวันพุธ</span>
         </div>
         <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2" id="day-chips-grid">
           
@@ -216,15 +215,14 @@
         </div>
       </div>
 
-      <!-- สรุปผลัดเวร, สัปดาห์/วันที่ และคำอธิบายการตรวจ (เข้าใจง่าย สบายตา) -->
-      <div class="bg-gradient-to-r from-slate-850 via-slate-800 to-slate-850 border border-slate-700 rounded-xl p-4 space-y-3.5">
-        <!-- แถบเวรและตัวเลือกวันที่ตรวจ -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-700/60">
+      <!-- สรุปผลัดเวร, สัปดาห์/วันที่ และยอดแจ้งลา -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-slate-800">
           <div class="flex items-center gap-2.5">
-            <span class="text-2xl">🛡️</span>
+            <span class="text-xl">🛡️</span>
             <div>
               <div class="text-sm font-bold text-white flex items-center gap-2">
-                <span id="selected-shift-name" class="text-amber-400">เวรวันพุธ</span>
+                <span id="selected-shift-name" class="text-amber-300">เวรวันพุธ</span>
                 <span class="text-slate-600">•</span>
                 <span id="selected-member-count" class="text-slate-300 font-semibold font-mono text-xs">3 นาย</span>
               </div>
@@ -235,45 +233,19 @@
             </div>
           </div>
 
-          <!-- ตัวเลือกสัปดาห์ / วันที่ -->
           <div class="flex items-center gap-2 self-start sm:self-auto">
-            <label for="date-col-select" class="text-xs font-semibold text-slate-300 whitespace-nowrap flex items-center gap-1">
-              <span>📅</span> วันที่ในใบเช็ค:
-            </label>
-            <select id="date-col-select" onchange="onDateColChanged()" class="bg-slate-900 border border-amber-500/50 hover:border-amber-400 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition shadow-inner">
+            <label for="date-col-select" class="text-xs font-semibold text-slate-300 whitespace-nowrap">วันที่:</label>
+            <select id="date-col-select" onchange="onDateColChanged()" class="bg-slate-950 border border-amber-500/45 hover:border-amber-400 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition">
               <!-- Dynamic Options Generated via JS -->
             </select>
             <input type="hidden" id="exact-date-picker">
           </div>
         </div>
 
-        <!-- OMR Simple Visual Legend (เข้าใจง่าย สบายตา) -->
-        <div class="space-y-1.5">
-          <div class="text-[11px] font-semibold text-slate-300 flex items-center justify-between">
-            <span>วิธีตรวจเช็คช่อง <strong class="text-amber-300 font-mono" id="guide-col-highlight">[11/11]</strong>:</span>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-emerald-300">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0"></span>
-              <span><strong>ฝนดำ [●]</strong> = มาปฏิบัติหน้าที่</span>
-            </div>
-            <div class="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center gap-2 text-amber-300">
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 flex-shrink-0"></span>
-              <span><strong>เว้นว่าง [○]</strong> = มาสาย</span>
-            </div>
-            <div class="p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center gap-2 text-sky-300">
-              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 flex-shrink-0"></span>
-              <span><strong>แจ้งใน Discord</strong> = ขอลา</span>
-            </div>
-          </div>
-        </div>
-
         <!-- กล่องสถานะการแจ้งลาผ่าน Discord วันนี้ -->
-        <div id="discord-leave-banner" class="p-2.5 rounded-lg bg-slate-900/80 border border-slate-700 text-xs space-y-1">
+        <div id="discord-leave-banner" class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs space-y-1">
           <div class="flex items-center justify-between text-sky-300 font-bold">
-            <span class="flex items-center gap-1.5">
-              <span>💬</span> การแจ้งลาผ่าน Discord:
-            </span>
+            <span class="flex items-center gap-1.5"><span>💬</span> แจ้งลาผ่าน Discord</span>
             <span id="discord-leave-count-badge" class="font-mono bg-sky-500/20 px-2 py-0.5 rounded text-[10px]">0 รายการ</span>
           </div>
           <div id="discord-leave-detail-list" class="text-[11px] text-slate-400 space-y-0.5 pt-0.5">
@@ -282,25 +254,60 @@
         </div>
       </div>
 
-      <!-- ปุ่มหลัก: เปิดแอปกล้องมือถือถ่ายภาพทันที -->
-      <div class="pt-2 space-y-2 text-center">
-        <button onclick="launchNativeCamera()" class="w-full py-4 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-600 hover:from-emerald-500 hover:to-teal-400 text-white font-bold text-base sm:text-lg shadow-xl shadow-emerald-600/30 active:scale-[0.98] transition flex items-center justify-center gap-2.5 pulse-btn">
-          <span class="text-2xl">📸</span>
-          <span>ถ่ายรูปเช็คชื่อ</span>
+      <!-- ขั้นที่ 2: วิธีเช็คชื่อ -->
+      <div class="pt-1 space-y-2.5 border-t border-slate-800">
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <div class="flex items-center gap-2 text-xs font-bold text-white">
+            <span class="w-5 h-5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-black flex items-center justify-center">2</span>
+            <span>ขั้นที่ 2 • ถ่ายรูปใบเช็คชื่อ หรือกดเช็ครายชื่อด้านซ้าย</span>
+          </div>
+          <span class="text-[10px] font-mono text-slate-400">ช่อง <strong class="text-amber-300" id="guide-col-highlight">[11/11]</strong></span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+          <div class="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-center text-emerald-300 font-medium">● ฝนดำ = มา</div>
+          <div class="p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center text-amber-300 font-medium">○ ว่าง = สาย</div>
+          <div class="p-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-center text-sky-300 font-medium">💬 แจ้งลา = ลา</div>
+        </div>
+
+        <button type="button" onclick="launchNativeCamera()" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg shadow-emerald-600/25 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span class="text-xl">📸</span>
+          <span>ถ่ายรูปเช็คชื่อ (เปิดกล้อง)</span>
         </button>
 
-        <p class="text-[11px] text-slate-400">
-          เปิดแอปกล้องจริงของโทรศัพท์ โฟกัสง่าย ถ่ายคมชัดระดับ 12MP (ถ่ายติด QR หรือเฉพาะตารางก็ได้)
-        </p>
-
-        <div class="pt-1">
-          <button onclick="launchAlbumPicker()" class="text-xs text-slate-400 hover:text-amber-300 underline underline-offset-4 transition">
-            📁 หรือเลือกรูปภาพจากอัลบั้ม / แกลเลอรี
-          </button>
+        <div class="flex flex-wrap items-center justify-center gap-3 text-xs pt-0.5">
+          <button type="button" onclick="openLiveCameraDialog()" class="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 transition">เปิดกล้องสดในหน้านี้</button>
+          <span class="text-slate-600">•</span>
+          <button type="button" onclick="launchAlbumPicker()" class="text-slate-300 hover:text-amber-300 underline underline-offset-4 transition">เลือกรูปจากอัลบั้ม / ไฟล์</button>
         </div>
+        <p class="text-[11px] text-center text-slate-400">มือถือจะเปิดแอปกล้องของเครื่องทันที • คอมพิวเตอร์จะเปิดกล้องเว็บแคมให้อัตโนมัติ</p>
       </div>
 
     </div>
+
+    <!-- Native Live Camera Dialog (modern-web-guidance: dialog) -->
+    <dialog id="live-camera-dialog" aria-labelledby="live-camera-title" class="bg-slate-950 border border-slate-700 rounded-2xl max-w-xl w-[calc(100vw-2rem)] p-4 shadow-2xl text-slate-100">
+      <div class="space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+          <h1 id="live-camera-title" class="text-sm font-bold text-white flex items-center gap-2">
+            <span>📸</span> กล้องถ่ายใบเช็คชื่อ
+          </h1>
+          <form method="dialog">
+            <button type="submit" value="cancel" autofocus class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">ปิด</button>
+          </form>
+        </div>
+        <div class="relative rounded-xl overflow-hidden bg-black aspect-[4/3] flex items-center justify-center border border-slate-800">
+          <video id="live-camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-emerald-400/60 rounded-xl"></div>
+          <div id="live-camera-status" class="hidden absolute inset-0 bg-slate-950/85 flex items-center justify-center text-center p-4 text-xs text-slate-300"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="toggleLiveCameraFacing()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold">สลับกล้อง</button>
+          <button type="button" onclick="captureLiveCameraPhoto()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm shadow">📸 ถ่ายภาพนี้</button>
+          <button type="button" onclick="fallbackToNativeFileInput()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs">เปิดไฟล์/แอปกล้อง</button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- ====================================================== -->
     <!-- ⏳ STEP 2: HYBRID QR & VISION AI TELEMETRY HUD          -->
@@ -1119,12 +1126,118 @@
     }
 
     // ----------------------------------------------------------
-    // 4. LAUNCH NATIVE CAMERA OR ALBUM PICKER
+    // 4. LAUNCH NATIVE CAMERA (MOBILE) / LIVE WEBCAM (DESKTOP) OR ALBUM PICKER
     // ----------------------------------------------------------
-    function launchNativeCamera() {
+    let liveCameraStream = null;
+    let liveCameraFacing = 'environment';
+
+    function isMobileCameraDevice() {
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return Boolean(coarse || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''));
+    }
+
+    function stopLiveCameraStream() {
+      if (liveCameraStream) {
+        try {
+          liveCameraStream.getTracks().forEach((t) => t.stop());
+        } catch (_) {}
+        liveCameraStream = null;
+      }
+      const video = document.getElementById('live-camera-video');
+      if (video) video.srcObject = null;
+    }
+
+    function fallbackToNativeFileInput() {
+      const dlg = document.getElementById('live-camera-dialog');
+      if (dlg && dlg.open) dlg.close('fallback');
       const input = document.getElementById('native-camera-input');
-      input.value = '';
-      input.click();
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    async function startLiveCameraStream() {
+      const video = document.getElementById('live-camera-video');
+      const statusBox = document.getElementById('live-camera-status');
+      stopLiveCameraStream();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusBox) {
+          statusBox.textContent = 'เบราว์เซอร์นี้ไม่รองรับกล้องสด กรุณากด "เปิดไฟล์/แอปกล้อง"';
+          statusBox.classList.remove('hidden');
+        }
+        return false;
+      }
+      if (statusBox) statusBox.classList.add('hidden');
+      try {
+        liveCameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: liveCameraFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        if (video) {
+          video.srcObject = liveCameraStream;
+          await video.play().catch(() => {});
+        }
+        return true;
+      } catch (err) {
+        if (statusBox) {
+          statusBox.textContent = 'ไม่สามารถเข้าถึงกล้องได้ (กรุณาอนุญาตสิทธิ์กล้อง หรือกด "เปิดไฟล์/แอปกล้อง")';
+          statusBox.classList.remove('hidden');
+        }
+        return false;
+      }
+    }
+
+    async function openLiveCameraDialog() {
+      const dlg = document.getElementById('live-camera-dialog');
+      if (!dlg || typeof dlg.showModal !== 'function') {
+        fallbackToNativeFileInput();
+        return;
+      }
+      if (!dlg.dataset.closeBound) {
+        dlg.dataset.closeBound = '1';
+        dlg.addEventListener('close', () => {
+          dlg.returnValue = '';
+          stopLiveCameraStream();
+        });
+      }
+      dlg.returnValue = '';
+      dlg.showModal();
+      await startLiveCameraStream();
+    }
+
+    async function toggleLiveCameraFacing() {
+      liveCameraFacing = liveCameraFacing === 'environment' ? 'user' : 'environment';
+      await startLiveCameraStream();
+    }
+
+    async function captureLiveCameraPhoto() {
+      const video = document.getElementById('live-camera-video');
+      if (!video || !video.videoWidth || !video.videoHeight) {
+        fallbackToNativeFileInput();
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const dlg = document.getElementById('live-camera-dialog');
+      if (dlg && dlg.open) dlg.close('captured');
+      stopLiveCameraStream();
+      singleCapturedImage = dataUrl;
+      await runHybridQrVisionEngine(singleCapturedImage);
+    }
+
+    function launchNativeCamera() {
+      if (isMobileCameraDevice()) {
+        const input = document.getElementById('native-camera-input');
+        input.value = '';
+        input.click();
+        return;
+      }
+      openLiveCameraDialog();
     }
 
     function launchAlbumPicker() {
@@ -2215,9 +2328,11 @@
       updateManualCounters();
     }
 
-    // 🔄 รีเซ็ตสถานะทั้งหมดในรอบเวร
+    // 🔄 รีเซ็ตสถานะทั้งหมดในรอบเวร (ยืนยันก่อนล้างค่า)
     function resetAllStatus() {
       if (!activeRoster || activeRoster.length === 0) return;
+      const hasEdited = activeRoster.some(m => m.was_edited || (m.status && m.status !== 'UNCHECKED' && m.status !== 'LEAVE'));
+      if (hasEdited && !window.confirm('ต้องการรีเซ็ตสถานะการเช็คชื่อทั้งหมดในรอบเวรนี้ใช่หรือไม่?')) return;
       activeRoster.forEach(m => {
         m.status = discordLeavesMap[m.duty_id] ? 'LEAVE' : 'UNCHECKED';
         m.was_edited = false;
@@ -2259,56 +2374,49 @@
         const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(initial)}&background=0f172a&color=38bdf8&bold=true&size=128&format=svg`;
 
         return `
-          <div class="grid grid-cols-12 gap-2 p-2 sm:p-2.5 rounded-2xl bg-gradient-to-r from-slate-900/90 via-slate-850/80 to-slate-900/90 border border-slate-700/80 items-center transition-all duration-300 hover:scale-[1.01] hover:border-cyan-500/40 hover:shadow-[0_6px_20px_rgba(6,182,212,0.12)] group/row">
+          <div class="grid grid-cols-12 gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-slate-900/85 border border-slate-800 items-center transition hover:border-cyan-500/40 group/row">
             <!-- Left Info Card (Col 7) -->
-            <div class="col-span-7 flex items-center gap-2 sm:gap-3 min-w-0">
-              <!-- Officer Photo Container -->
-              <div class="w-13 h-16 sm:w-16 sm:h-20 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden relative shadow-md shrink-0 flex items-center justify-center group/avatar">
+            <div class="col-span-7 flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-950 border border-slate-700/90 overflow-hidden relative shadow shrink-0 flex items-center justify-center">
                 <img src="${photo}" 
                      onerror="this.onerror=null; this.src='${avatarFallback}';" 
-                     class="w-full h-full object-cover transition-transform duration-500 group-hover/avatar:scale-110" 
+                     class="w-full h-full object-cover object-top" 
                      alt="${m.name}">
-                <div class="absolute bottom-0 inset-x-0 bg-slate-950/85 backdrop-blur-xs text-amber-300 font-mono text-[9px] font-black text-center py-0.5 border-t border-amber-500/30 truncate">
+                <div class="absolute bottom-0 inset-x-0 bg-slate-950/90 text-amber-300 font-mono text-[8.5px] font-black text-center py-0.2 border-t border-amber-500/30 truncate">
                   ${m.duty_id}
                 </div>
               </div>
 
-              <!-- Officer Details -->
               <div class="min-w-0 flex-1 space-y-0.5">
-                <div class="font-bold text-white text-xs sm:text-[13px] truncate leading-tight flex items-center gap-1.5">
-                  <span>${m.name}</span>
+                <div class="font-bold text-white text-xs sm:text-[13px] truncate leading-tight">
+                  ${m.name}
                 </div>
-                ${m.nickname ? `
-                <div class="flex items-center gap-1">
-                  <span class="px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/25 text-[10px] font-medium truncate">ชื่อเล่น: ${m.nickname}</span>
-                </div>` : ''}
-                <div class="text-slate-300 text-[11px] truncate flex items-center gap-1">
-                  <span class="text-slate-400">ชั้น:</span> <span class="font-mono font-medium">${m.class_room}</span>
-                </div>
-                <div class="text-amber-400 text-[11px] font-mono font-bold truncate">
-                  <span class="text-slate-400 font-normal">รหัสประจำตัว:</span> ${m.duty_id}
+                <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                  ${m.nickname ? `<span class="px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/25 font-medium truncate">${m.nickname}</span>` : ''}
+                  <span class="text-slate-400 font-mono">ม.${m.class_room}</span>
+                  <span class="text-amber-300 font-mono font-bold">${m.duty_id}</span>
                 </div>
                 ${m.evidence_photo_url ? `
                 <div class="pt-0.5">
                   <button type="button" onclick="openEvidenceLightbox('${m.evidence_photo_url}', '${m.name}')" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold hover:bg-cyan-500/25 transition">
-                    <span>📸 ดูรูปเช็คชื่อ (${m.checkin_time || 'วันนี้'})</span>
+                    <span>📸 ดูรูป (${m.checkin_time || 'วันนี้'})</span>
                   </button>
                 </div>` : ''}
               </div>
             </div>
 
             <!-- Right Status Selector (Col 5) -->
-            <div class="col-span-5 grid grid-cols-3 gap-1 sm:gap-1.5 h-12 sm:h-14">
+            <div class="col-span-5 grid grid-cols-3 gap-1 sm:gap-1.5 h-11 sm:h-12">
               <button type="button" onclick="setManualStatus(${idx}, 'PRESENT')" 
-                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition-all duration-200 active:scale-95 ${btnPresentClass}">
+                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition active:scale-95 ${btnPresentClass}">
                 มา
               </button>
               <button type="button" onclick="setManualStatus(${idx}, 'LEAVE')" 
-                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition-all duration-200 active:scale-95 ${btnLeaveClass}">
+                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition active:scale-95 ${btnLeaveClass}">
                 ลา
               </button>
               <button type="button" onclick="setManualStatus(${idx}, 'LATE')" 
-                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition-all duration-200 active:scale-95 ${btnLateClass}">
+                      class="rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center transition active:scale-95 ${btnLateClass}">
                 สาย
               </button>
             </div>
@@ -2349,7 +2457,7 @@
       if (abEl) abEl.textContent = absent;
 
       const headerCount = document.getElementById('manual-roster-count-header');
-      if (headerCount) headerCount.textContent = `[จำนวนคนในเวร: ${total} นาย]`;
+      if (headerCount) headerCount.textContent = `รายชื่อเวรนี้ • ${total} นาย`;
 
       updateKpiStats();
     }

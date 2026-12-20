@@ -338,10 +338,10 @@ test('Bottom-left OS version slide badge, version.json, and public /api/system/v
   assert.ok(fs.existsSync(versionPath), 'web/version.json must exist');
   const versionMeta = JSON.parse(fs.readFileSync(versionPath, 'utf8'));
   assert.equal(versionMeta.osName, 'SARAWAT PRANARAI OS');
-  assert.equal(versionMeta.version, 'v2.7.0');
+  assert.equal(versionMeta.version, 'v2.8.0');
   assert.ok(versionMeta.updatedAt, 'updatedAt must be set');
   assert.equal(versionMeta.updateStartDate, '2026-11-06');
-  assert.equal(versionMeta.updateEndDate, '2026-12-01');
+  assert.equal(versionMeta.updateEndDate, '2026-12-21');
 
   const express = require('express');
   const http = require('http');
@@ -386,9 +386,9 @@ test('Bottom-left OS version slide badge, version.json, and public /api/system/v
     assert.equal(res.status, 200, `Expected public /api/system/version 200 without auth, got ${res.status}`);
     assert.equal(res.body.success, true);
     assert.equal(res.body.osName, 'SARAWAT PRANARAI OS');
-    assert.equal(res.body.version, 'v2.7.0');
+    assert.equal(res.body.version, 'v2.8.0');
     assert.equal(res.body.updateStartDate, '2026-11-06');
-    assert.equal(res.body.updateEndDate, '2026-12-01');
+    assert.equal(res.body.updateEndDate, '2026-12-21');
     assert.ok(res.body.updatedAt);
   } finally {
     srv.close();
@@ -413,9 +413,9 @@ test('Bottom-left OS version slide badge, version.json, and public /api/system/v
     assert.ok(html.includes('/assets/js/version-badge.js'), `${page} must include /assets/js/version-badge.js`);
   }
   const loginHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'login.html'), 'utf8');
-  assert.ok(loginHtml.includes('v2.7.0'), 'login.html must show v2.7.0');
+  assert.ok(loginHtml.includes('v2.8.0'), 'login.html must show v2.8.0');
   const landingHtml = fs.readFileSync(path.join(WEB_ROOT, 'public', 'landing.html'), 'utf8');
-  assert.ok(landingHtml.includes('v2.7.0'), 'landing.html must show v2.7.0');
+  assert.ok(landingHtml.includes('v2.8.0'), 'landing.html must show v2.8.0');
 });
 
 function createIntelMockSupabase(tables = {}) {

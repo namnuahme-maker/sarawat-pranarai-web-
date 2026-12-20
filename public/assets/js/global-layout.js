@@ -30,7 +30,7 @@
   // Shared navigation items used in the all-screen menu drawer.
   const NAV_ITEMS = [
     { id: 'home', label: 'หน้าหลัก', icon: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', href: '/' },
-    { id: 'dispatch', label: '🚨 ศูนย์สั่งการด่วน & AI', icon: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', href: '/?openDispatch=1', action: 'dispatch', highlight: 'rose' },
+    { id: 'dispatch', label: 'ส่งแจ้งเตือน', icon: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', href: '/?openDispatch=1', action: 'dispatch', highlight: 'rose' },
     { id: 'roster', label: 'ทำเนียบสารวัตรทั้งหมด', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>', href: '/?tab=roster' },
     { id: 'recruitment', label: '📋 สอบเข้าสารวัตร', icon: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/>', href: '/recruitment', highlight: 'amber', leaderOnly: true },
     { id: 'attendance-scan', label: 'เช็คชื่อ', icon: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', href: '/attendance-scan', highlight: 'emerald' },
@@ -121,9 +121,7 @@
               <div class="leading-tight min-w-0">
                 <div class="flex items-center gap-1 sm:gap-1.5 flex-nowrap">
                   <span class="font-bold text-xs sm:text-sm tracking-wide text-slate-100 uppercase font-tactical truncate">SARAWAT PRANARAI</span>
-                  <span class="hidden sm:inline-flex text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold">TACTICAL-OS</span>
                 </div>
-                <p class="text-[10px] sm:text-[11px] text-slate-400 hidden md:block truncate">ศูนย์บัญชาการสารวัตรนักเรียน • โรงเรียนพระนารายณ์</p>
               </div>
             </a>
           </div>
@@ -701,6 +699,37 @@
       });
     },
 
+    showLoading: function (text = 'กำลังดำเนินการ...') {
+      if (typeof window.__sarawatShowLoading === 'function') window.__sarawatShowLoading(text);
+    },
+
+    hideLoading: function () {
+      if (typeof window.__sarawatHideLoading === 'function') window.__sarawatHideLoading();
+    },
+
+    setButtonLoading: function (btn, isLoading, loadingText = '') {
+      if (!btn || !(btn instanceof Element)) return;
+      if (isLoading) {
+        if (btn.dataset.sarawatLoading === '1') return;
+        btn.dataset.sarawatLoading = '1';
+        btn.dataset.sarawatOrigDisabled = btn.disabled ? '1' : '0';
+        btn.classList.add('is-loading');
+        btn.disabled = true;
+        const spinner = document.createElement('progress');
+        spinner.className = 'loading-spinner loading-spinner-sm';
+        spinner.setAttribute('aria-label', loadingText || 'กำลังดำเนินการ');
+        spinner.dataset.sarawatSpinner = '1';
+        btn.prepend(spinner);
+      } else {
+        if (btn.dataset.sarawatLoading !== '1') return;
+        delete btn.dataset.sarawatLoading;
+        btn.classList.remove('is-loading');
+        btn.disabled = btn.dataset.sarawatOrigDisabled === '1';
+        delete btn.dataset.sarawatOrigDisabled;
+        btn.querySelector('progress[data-sarawat-spinner="1"]')?.remove();
+      }
+    },
+
     openFeatureGuideModal: function () {
       this.modal({
         title: 'แนะนำฟังก์ชันศูนย์บัญชาการสารวัตรนักเรียน',
@@ -750,6 +779,136 @@
     document.body.appendChild(s);
   }
 
+  function initGlobalActionLoaders() {
+    if (window.__sarawatLoaderInitialized) return;
+    window.__sarawatLoaderInitialized = true;
+
+    let topBar = document.getElementById('sarawat-top-progress');
+    if (!topBar) {
+      topBar = document.createElement('progress');
+      topBar.id = 'sarawat-top-progress';
+      topBar.className = 'sarawat-global-progress';
+      topBar.setAttribute('aria-label', 'กำลังโหลดข้อมูล');
+      topBar.hidden = true;
+      document.body.appendChild(topBar);
+    }
+
+    let pill = document.getElementById('sarawat-action-loader-pill');
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'sarawat-action-loader-pill';
+      pill.hidden = true;
+      const sp = document.createElement('progress');
+      sp.className = 'loading-spinner';
+      sp.setAttribute('aria-label', 'กำลังดำเนินการ');
+      const txt = document.createElement('span');
+      txt.id = 'sarawat-action-loader-text';
+      txt.setAttribute('role', 'status');
+      txt.setAttribute('aria-live', 'polite');
+      txt.textContent = 'กำลังดำเนินการ...';
+      pill.appendChild(sp);
+      pill.appendChild(txt);
+      document.body.appendChild(pill);
+    }
+
+    let pendingCount = 0;
+    let pillTimer = null;
+    let safetyTimer = null;
+    let lastClickedBtn = null;
+    let lastClickedAt = 0;
+
+    function applyVisible(labelText) {
+      const txtEl = document.getElementById('sarawat-action-loader-text');
+      if (txtEl && labelText) txtEl.textContent = labelText;
+      if (topBar) topBar.hidden = false;
+      if (pill && pill.hidden && !pillTimer) {
+        pillTimer = setTimeout(() => {
+          pillTimer = null;
+          if (pendingCount > 0 && pill) pill.hidden = false;
+        }, 120);
+      }
+      if (safetyTimer) clearTimeout(safetyTimer);
+      safetyTimer = setTimeout(() => {
+        pendingCount = 0;
+        clearTimersAndHide();
+      }, 18000);
+    }
+
+    function clearTimersAndHide() {
+      if (pillTimer) { clearTimeout(pillTimer); pillTimer = null; }
+      if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+      if (topBar) topBar.hidden = true;
+      if (pill) pill.hidden = true;
+    }
+
+    window.__sarawatShowLoading = function (label = 'กำลังดำเนินการ...') {
+      pendingCount++;
+      applyVisible(label);
+    };
+    window.__sarawatHideLoading = function () {
+      pendingCount = Math.max(0, pendingCount - 1);
+      if (pendingCount === 0) clearTimersAndHide();
+    };
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (btn && !btn.disabled && btn.id !== 'global-nav-toggle' && !btn.closest('#sarawat-privacy-confirm-dialog')) {
+        lastClickedBtn = btn;
+        lastClickedAt = Date.now();
+      }
+      const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (link && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        const rawHref = link.getAttribute('href') || '';
+        const target = (link.getAttribute('target') || '').toLowerCase();
+        if (
+          rawHref.startsWith('/') &&
+          !rawHref.startsWith('//') &&
+          !rawHref.includes('#') &&
+          target !== '_blank' &&
+          !link.hasAttribute('download')
+        ) {
+          window.__sarawatShowLoading('กำลังเปิดหน้า...');
+        }
+      }
+    }, true);
+
+    document.addEventListener('submit', (e) => {
+      const form = e.target;
+      if (!form || (form.getAttribute('method') || '').toLowerCase() === 'dialog') return;
+      window.__sarawatShowLoading('กำลังบันทึกข้อมูล...');
+    }, true);
+
+    window.addEventListener('pageshow', () => {
+      pendingCount = 0;
+      clearTimersAndHide();
+      document.querySelectorAll('button[data-sarawat-loading="1"]').forEach((b) => window.SarawatUI?.setButtonLoading(b, false));
+    });
+
+    if (typeof window.fetch === 'function' && !window.fetch.__sarawatWrapped) {
+      const origFetch = window.fetch.bind(window);
+      const wrappedFetch = function (input, init) {
+        const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        const skip = !urlStr || urlStr.includes('/api/events') || urlStr.includes('/api/audit/privacy-event');
+        if (skip) return origFetch(input, init);
+
+        const activeBtn = (lastClickedBtn && (Date.now() - lastClickedAt) < 250 && lastClickedBtn.isConnected)
+          ? lastClickedBtn
+          : null;
+        if (activeBtn) {
+          lastClickedBtn = null;
+          window.SarawatUI?.setButtonLoading(activeBtn, true);
+        }
+        window.__sarawatShowLoading('กำลังโหลดข้อมูล...');
+        return origFetch(input, init).finally(() => {
+          window.__sarawatHideLoading();
+          if (activeBtn) window.SarawatUI?.setButtonLoading(activeBtn, false);
+        });
+      };
+      wrappedFetch.__sarawatWrapped = true;
+      window.fetch = wrappedFetch;
+    }
+  }
+
   // Backward compatibility aliases
   window.openFeatureGuideModal = function () {
     window.SarawatUI.openFeatureGuideModal();
@@ -759,12 +918,14 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       mountGlobalHeader();
+      initGlobalActionLoaders();
       mountVersionBadgeScript();
       mountMdtSearchScript();
       loadUserProfile();
     });
   } else {
     mountGlobalHeader();
+    initGlobalActionLoaders();
     mountVersionBadgeScript();
     mountMdtSearchScript();
     loadUserProfile();

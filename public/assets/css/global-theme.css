@@ -586,3 +586,215 @@ dialog::backdrop {
 dialog.sarawat-privacy-dialog[open] {
   margin: auto;
 }
+
+/* ========================================================== */
+/* ⏳ GLOBAL LOADING BAR & NATIVE SPINNER (modern-web-guidance) */
+/* ========================================================== */
+@property --arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --progress-dash-animation {
+  syntax: "*";
+  inherits: false;
+  initial-value: , sarawat-progress-dash 3s ease-in-out infinite;
+}
+
+progress.sarawat-global-progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: 9999;
+  inline-size: 100%;
+  block-size: 3px;
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  container-type: inline-size;
+  background: rgba(15, 23, 42, 0.72);
+  pointer-events: none;
+  --progress-bar-fill: linear-gradient(90deg, #38bdf8, #f59e0b, #10b981);
+  --progress-bar-indeterminate-size: 32%;
+  --progress-bar-indeterminate-animation-duration: 1.25s;
+}
+progress.sarawat-global-progress[hidden] {
+  display: none;
+}
+progress.sarawat-global-progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress.sarawat-global-progress::-webkit-progress-value {
+  background: var(--progress-bar-fill);
+  border-radius: 999px;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+progress.sarawat-global-progress::-moz-progress-bar {
+  background: var(--progress-bar-fill);
+  border-radius: 999px;
+  animation: var(--progress-bar-animation, revert-rule);
+}
+progress.sarawat-global-progress:indeterminate {
+  --progress-bar-animation: sarawat-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+}
+progress.sarawat-global-progress:dir(rtl) {
+  --progress-bar-animation: sarawat-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  progress.sarawat-global-progress {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}
+@keyframes sarawat-bar-indeterminate {
+  from, to {
+    inline-size: var(--progress-bar-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+/* Native circular <progress class="loading-spinner"> */
+progress.loading-spinner:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::slider-fill {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 18px;
+  --thickness: 2.5px;
+  --spinner-color: #38bdf8;
+  --track-color: rgba(148, 163, 184, 0.25);
+  --spinner-duration: 1.2s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  display: inline-block;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  flex-shrink: 0;
+  vertical-align: middle;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+  animation:
+    sarawat-progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+@supports (background-clip: border-area) {
+  progress.loading-spinner:indeterminate {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+@supports not (background-clip: border-area) {
+  progress.loading-spinner:indeterminate {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+}
+@media (forced-colors: active) {
+  progress.loading-spinner:indeterminate {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+progress.loading-spinner.loading-spinner-sm:indeterminate {
+  --size: 14px;
+  --thickness: 2px;
+  --spinner-color: currentColor;
+  --track-color: rgba(255, 255, 255, 0.25);
+}
+@keyframes sarawat-progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes sarawat-progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 3deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 358deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 363deg;
+  }
+}
+
+#sarawat-action-loader-pill {
+  position: fixed;
+  inset-block-end: max(14px, env(safe-area-inset-bottom));
+  inset-inline-end: max(14px, env(safe-area-inset-right));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(6, 11, 19, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+#sarawat-action-loader-pill[hidden] {
+  display: none;
+}
+button.is-loading {
+  cursor: wait;
+  opacity: 0.85;
+}
+@media print {
+  progress.sarawat-global-progress,
+  #sarawat-action-loader-pill {
+    display: none !important;
+  }
+}

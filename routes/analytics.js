@@ -27,11 +27,11 @@ const {
 const VERSION_FILE = path.join(path.resolve(__dirname, '..'), 'version.json');
 const DEFAULT_VERSION_META = {
   osName: 'SARAWAT PRANARAI OS',
-  version: 'v2.7.0',
-  updatedAt: '2026-12-01T21:45:00+07:00',
+  version: 'v2.8.0',
+  updatedAt: '2026-12-21T00:55:00+07:00',
   updateStartDate: '2026-11-06',
-  updateEndDate: '2026-12-01',
-  releaseNotes: 'Instant ACTIVE Web Roster, Modular Architecture, Security & SSE Realtime'
+  updateEndDate: '2026-12-21',
+  releaseNotes: 'P0 KPI & Privacy Audit, Multi-Page A4 Brief, Global Action Loader & Camera Capture UX'
 };
 
 function readVersionMeta() {
